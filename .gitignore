@@ -30,8 +30,7 @@ output/
 FP_*
 *.dxf
 *.pdf
-*3d_render.png
-*_plan.png
+*.png
 temp_*
 
 # IDE & OS
