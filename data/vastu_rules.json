@@ -1,0 +1,192 @@
+{
+  "zones": {
+    "North": {
+      "element": "Water",
+      "ruling_deity": "Kubera",
+      "nature": "Wealth, Prosperity, Opportunity",
+      "recommended_rooms": ["Living Room", "Puja Room", "Balcony", "Open Space"]
+    },
+    "North-East": {
+      "element": "Water / Ether",
+      "ruling_deity": "Ishanya / Shiva",
+      "nature": "Spirituality, Clarity, Divine Energy, Lightness",
+      "recommended_rooms": ["Puja Room", "Living Room", "Meditation", "Underground Water Tank"]
+    },
+    "East": {
+      "element": "Fire / Solar",
+      "ruling_deity": "Indra / Surya",
+      "nature": "Health, Growth, Vitality, Social Connections",
+      "recommended_rooms": ["Living Room", "Puja Room", "Study Room", "Main Entrance"]
+    },
+    "South-East": {
+      "element": "Fire",
+      "ruling_deity": "Agni",
+      "nature": "Energy, Digestion, Passion, Cash Flow",
+      "recommended_rooms": ["Kitchen", "Electrical Equipment", "Meter Room", "Inverter"]
+    },
+    "South": {
+      "element": "Fire / Earth",
+      "ruling_deity": "Yama",
+      "nature": "Fame, Stability, Relaxation",
+      "recommended_rooms": ["Bedroom", "Staircase", "Store Room"]
+    },
+    "South-West": {
+      "element": "Earth",
+      "ruling_deity": "Nairutya / Pitru",
+      "nature": "Stability, Heaviness, Leadership, Strength",
+      "recommended_rooms": ["Master Bedroom", "Staircase", "Overhead Tank", "Heavy Storage"]
+    },
+    "West": {
+      "element": "Water / Air",
+      "ruling_deity": "Varuna",
+      "nature": "Profits, Gains, Studies, Dining",
+      "recommended_rooms": ["Dining Room", "Bedroom", "Study Room", "Toilet/Bath"]
+    },
+    "North-West": {
+      "element": "Air",
+      "ruling_deity": "Vayu",
+      "nature": "Movement, Relationships, Support, Travel",
+      "recommended_rooms": ["Guest Bedroom", "Bathroom/WC", "Utility", "Parking/Porch"]
+    },
+    "Brahmasthan": {
+      "element": "Space / Akasha",
+      "ruling_deity": "Brahma",
+      "nature": "Cosmic Core, Energy Circulation, Equilibrium",
+      "recommended_rooms": ["Courtyard", "Open Lobby", "Free Passage"]
+    }
+  },
+  "room_rules": {
+    "Master Bedroom": {
+      "ideal_zones": ["South-West"],
+      "acceptable_zones": ["South", "West"],
+      "prohibited_zones": ["North-East", "South-East", "Brahmasthan"],
+      "weight": 1.2,
+      "remedies": {
+        "North-East": "High Vastu dosha: Place lead helix and brass owls; avoid sleeping with head to North; keep heavy wooden furniture.",
+        "South-East": "Fire zone causes restlessness: Paint walls with soft earthy pastel colors, avoid red; install copper swastika.",
+        "Brahmasthan": "Severe dosha: Central sleeping disturbs bio-energy; shift bed away from center and place brass pyramid strips."
+      }
+    },
+    "Kitchen": {
+      "ideal_zones": ["South-East"],
+      "acceptable_zones": ["North-West"],
+      "prohibited_zones": ["North-East", "South-West", "North", "Brahmasthan"],
+      "weight": 1.3,
+      "remedies": {
+        "North-East": "Water and Fire clash (Health hazard): Keep yellow jaisalmer marble slab under gas burner, place copper Sun idol on east wall.",
+        "South-West": "Earth and Fire conflict: Place copper helix near cooktop, use light beige kitchen cabinets, avoid green/black granite.",
+        "North": "Financial disruption: Place copper swastika above entrance and yellow marble under stove.",
+        "Brahmasthan": "Extremely prohibited: Core energy burned; install zinc and brass energy harmonizers immediately."
+      }
+    },
+    "Puja Room": {
+      "ideal_zones": ["North-East", "East", "North"],
+      "acceptable_zones": ["West"],
+      "prohibited_zones": ["South-West", "South", "South-East", "Brahmasthan"],
+      "weight": 1.0,
+      "remedies": {
+        "South-West": "Ancestral conflict: Use white/light yellow marble altar, worship facing East or North only.",
+        "South": "Disrupted peace: Keep silver idols, use light cream paint and sandalwood incense.",
+        "South-East": "Agitated atmosphere: Keep a small brass water pot (Gangajal) near deity, avoid red lighting."
+      }
+    },
+    "Living Room": {
+      "ideal_zones": ["North", "North-East", "East", "North-West"],
+      "acceptable_zones": ["West", "South"],
+      "prohibited_zones": ["South-West"],
+      "weight": 1.0,
+      "remedies": {
+        "South-West": "Heavy energy for guests: Place indoor plants, use light pastel furnishings, place heavy couches on SW corner of the room."
+      }
+    },
+    "Bathroom/WC": {
+      "ideal_zones": ["North-West", "West"],
+      "acceptable_zones": ["South-East"],
+      "prohibited_zones": ["South", "South-West", "North-East", "Brahmasthan", "North", "East"],
+      "zone_scores": {
+        "North-West": 100,
+        "West": 100,
+        "South-East": 60,
+        "South": 25,
+        "South-West": 20,
+        "North-East": 15,
+        "Brahmasthan": 10,
+        "North": 30,
+        "East": 30
+      },
+      "weight": 1.4,
+      "remedies": {
+        "South": "Conflict in Yama/Fire-Earth sector: Weakens fame, creates chronic vitality drains; install red jasper or lead helix near door, place copper pyramid on outer door frame.",
+        "South-West": "Severe Conflict in Pitru/Stability zone: Drains household financial stability and grounding; place lead block/strip beneath threshold and keep toilet lid strictly closed with a raw rock salt bowl renewed weekly.",
+        "North-East": "Extreme Conflict in Ishanya/Water-Deity zone: Blocks divine cosmic inflow, impacting mental peace & family prosperity; install zinc helix, place sea salt bowl, and keep door tightly sealed.",
+        "Brahmasthan": "Critical Conflict in Center (Brahmasthan): Severely destabilizes core cosmic ether; place 9 brass Vastu pyramids on all four corners of enclosure and operate continuous air exhaust.",
+        "South-East": "Transition in Agni sector: Fire-Water elemental clash affecting cash liquidity; paint entrance door with light yellow or cream, place copper wire along door threshold.",
+        "North": "Financial conflict in Kubera zone: Depletes wealth opportunities; install blue color strip and copper swastika above door."
+      }
+    },
+    "Dining Room": {
+      "ideal_zones": ["West", "East", "North"],
+      "acceptable_zones": ["South-East", "North-West"],
+      "prohibited_zones": ["South-West"],
+      "weight": 0.8,
+      "remedies": {
+        "South-West": "Heavy energy: Hang an East-facing landscape mirror on dining wall to reflect abundance."
+      }
+    },
+    "Staircase": {
+      "ideal_zones": ["South-West", "South", "West"],
+      "acceptable_zones": ["North-West", "South-East"],
+      "prohibited_zones": ["North-East", "Brahmasthan", "North"],
+      "weight": 1.1,
+      "remedies": {
+        "North-East": "Blocks cosmic Ishanya flow: Place copper strips along stair risers, ensure staircase ascends clockwise.",
+        "Brahmasthan": "Heavy central load: Install light-colored tiles, ceiling skylight if possible, and Vastu crystal pyramids."
+      }
+    },
+    "Balcony": {
+      "ideal_zones": ["North", "North-East", "East"],
+      "acceptable_zones": ["North-West"],
+      "prohibited_zones": ["South-West", "South"],
+      "weight": 0.7,
+      "remedies": {
+        "South-West": "Negative exposure: Install wooden blinds/louvers, place heavy potted plants like palms to block direct harsh glare."
+      }
+    },
+    "Bedroom": {
+      "ideal_zones": ["South", "West", "North-West"],
+      "acceptable_zones": ["North", "East"],
+      "prohibited_zones": ["North-East"],
+      "weight": 1.0,
+      "remedies": {
+        "North-East": "Causes disturbed sleep/headaches: Sleep with head towards South or East; avoid sleeping in NE corner of the room."
+      }
+    },
+    "Store Room": {
+      "ideal_zones": ["South-West", "South", "West"],
+      "acceptable_zones": ["North-West"],
+      "prohibited_zones": ["North-East", "North", "Brahmasthan"],
+      "weight": 0.8,
+      "remedies": {
+        "North-East": "Keep room impeccably organized, well lit, and avoid storing heavy iron scraps."
+      }
+    },
+    "Parking/Porch": {
+      "ideal_zones": ["North-West", "North-East", "East", "North"],
+      "acceptable_zones": ["South-East"],
+      "prohibited_zones": ["South-West"],
+      "weight": 0.7,
+      "remedies": {
+        "South-West": "Park vehicles facing East or North; avoid keeping damaged or unused vehicles."
+      }
+    },
+    "Utility": {
+      "ideal_zones": ["South-East", "North-West"],
+      "acceptable_zones": ["West", "South"],
+      "prohibited_zones": ["North-East", "Brahmasthan"],
+      "weight": 0.7,
+      "remedies": {
+        "North-East": "Keep floor dry, install water filtration in NE corner, place green plants."
+      }
+    }
+  }
+}

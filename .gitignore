@@ -1,0 +1,41 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+
+# Environment Configuration
+.env
+.env.local
+!.env.example
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 3D Binary & Scene Exports
+*.glb
+*.gltf
+*.blend
+*.blend1
+
+# Output & Generated CAD / PDF / Render Exports
+output/
+FP_*
+*.dxf
+*.pdf
+*3d_render.png
+*_plan.png
+temp_*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

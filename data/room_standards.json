@@ -1,0 +1,110 @@
+{
+  "nbc_standards": {
+    "habitable_room": {
+      "min_area_sqm": 9.5,
+      "min_area_sqft": 102.2,
+      "min_width_m": 2.4,
+      "min_height_m": 2.75,
+      "min_ventilation_ratio": 0.10
+    },
+    "kitchen": {
+      "min_area_sqm": 5.0,
+      "min_area_sqft": 53.8,
+      "min_width_m": 1.8,
+      "min_height_m": 2.6,
+      "min_ventilation_ratio": 0.10
+    },
+    "bathroom": {
+      "min_area_sqm": 1.8,
+      "min_area_sqft": 19.4,
+      "min_width_m": 1.2,
+      "min_height_m": 2.2,
+      "min_ventilation_ratio": 0.05
+    },
+    "water_closet": {
+      "min_area_sqm": 1.1,
+      "min_area_sqft": 11.8,
+      "min_width_m": 0.9,
+      "min_height_m": 2.2,
+      "min_ventilation_ratio": 0.05
+    },
+    "combined_bath_wc": {
+      "min_area_sqm": 2.8,
+      "min_area_sqft": 30.1,
+      "min_width_m": 1.2,
+      "min_height_m": 2.2,
+      "min_ventilation_ratio": 0.05
+    },
+    "staircase": {
+      "min_width_m": 0.9,
+      "min_tread_m": 0.25,
+      "max_riser_m": 0.19,
+      "headroom_min_m": 2.2
+    },
+    "passage_corridor": {
+      "min_width_m": 1.0
+    }
+  },
+  "default_setbacks_nbc": {
+    "small_plot": {
+      "max_plot_area_sqm": 100,
+      "front_m": 1.5,
+      "rear_m": 1.0,
+      "side_m": 1.0
+    },
+    "medium_plot": {
+      "max_plot_area_sqm": 250,
+      "front_m": 2.5,
+      "rear_m": 1.5,
+      "side_m": 1.2
+    },
+    "large_plot": {
+      "max_plot_area_sqm": 500,
+      "front_m": 3.0,
+      "rear_m": 2.0,
+      "side_m": 1.5
+    },
+    "very_large_plot": {
+      "max_plot_area_sqm": 10000,
+      "front_m": 4.5,
+      "rear_m": 3.0,
+      "side_m": 2.0
+    }
+  },
+  "fsi_guidelines": {
+    "standard_residential_fsi": 1.75,
+    "max_ground_coverage_pct": 65.0
+  },
+  "cost_rates_inr": {
+    "tiers": {
+      "Economy": {
+        "rate_per_sqft": 1650,
+        "rate_per_sqm": 17760,
+        "description": "Standard red bricks, basic vitrified tiles, UPVC basic windows, standard sanitary fittings (Cera/Parryware)"
+      },
+      "Standard": {
+        "rate_per_sqft": 2150,
+        "rate_per_sqm": 23142,
+        "description": "Fly ash / clay bricks, premium vitrified tiles, granite kitchen counter, Jaquar fittings, teak veneer doors"
+      },
+      "Premium": {
+        "rate_per_sqft": 2950,
+        "rate_per_sqm": 31753,
+        "description": "RCC shear walls, Italian marble / wooden flooring, German UPVC/aluminum windows, Kohler/Grohe fittings, false ceiling with LED"
+      }
+    },
+    "cost_component_split": {
+      "civil_structure_pct": 52.0,
+      "finishing_architectural_pct": 28.0,
+      "mep_electrical_plumbing_pct": 20.0
+    },
+    "material_coefficients_per_sqft": {
+      "cement_bags": 0.42,
+      "steel_kg": 3.4,
+      "sand_cft": 1.8,
+      "aggregate_cft": 1.35,
+      "bricks_count": 18.0,
+      "labor_pct_of_civil": 38.0
+    }
+  }
+}
