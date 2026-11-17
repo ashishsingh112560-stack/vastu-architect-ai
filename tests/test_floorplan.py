@@ -315,7 +315,7 @@ def test_vastu_optimizer_and_explanation():
 
 
 def test_blender_3d_house_generation(tmp_path):
-    """Verify headless Blender 3D extrusion, rendering, and GLB export."""
+    """Verify headless Blender 3D extrusion, modern interior furniture, dual rendering, and GLB export."""
     from blender_generator import generate_3d_house_model, find_blender_binary
     import json
 
@@ -327,19 +327,22 @@ def test_blender_3d_house_generation(tmp_path):
     plan = generate_vastu_layout(plot)
     plan_dict = json.loads(plan.model_dump_json())
 
-    render_out = str(tmp_path / "test_render.png")
-    glb_out = str(tmp_path / "test_model.glb")
+    exterior_out = str(tmp_path / "3d_exterior_render.png")
+    interior_out = str(tmp_path / "3d_interior_cutaway.png")
+    glb_out = str(tmp_path / "house_interior_3d.glb")
     blend_out = str(tmp_path / "test_scene.blend")
 
     success, log = generate_3d_house_model(
         plan_dict,
-        render_path=render_out,
+        render_path=exterior_out,
+        interior_render_path=interior_out,
         glb_path=glb_out,
         blend_path=blend_out,
         blender_bin=blender_exe
     )
     assert success is True, f"Blender generation failed: {log}"
-    assert os.path.exists(render_out) and os.path.getsize(render_out) > 5000
+    assert os.path.exists(exterior_out) and os.path.getsize(exterior_out) > 5000
+    assert os.path.exists(interior_out) and os.path.getsize(interior_out) > 5000
     assert os.path.exists(glb_out) and os.path.getsize(glb_out) > 1000
     assert os.path.exists(blend_out) and os.path.getsize(blend_out) > 1000
 

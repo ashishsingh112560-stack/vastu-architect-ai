@@ -433,10 +433,11 @@ def main():
     # TAB 5: 3D House Model & Render
     with tab5:
         st.subheader("Automated Headless 3D House Visualization & Model Export")
-        st.caption("Extrudes multi-floor architecture from your floor plan into complete 3D geometry with foundation slab, walls, doors, windows, stairs, roof parapet, materials, and three-point sun lighting.")
+        st.caption("Extrudes multi-floor architecture from your floor plan into complete 3D geometry with foundation slab, walls, doors, windows, stairs, procedural modern furniture, materials, and three-point sun lighting.")
 
-        render_png_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_render.png")
-        glb_model_path = os.path.join(os.getcwd(), f"{floorplan.id}_model.glb")
+        exterior_render_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_exterior_render.png")
+        interior_render_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_interior_cutaway.png")
+        glb_model_path = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
         blend_file_path = os.path.join(os.getcwd(), f"{floorplan.id}_scene.blend")
 
         btn_col1, btn_col2 = st.columns([2, 1])
@@ -445,60 +446,86 @@ def main():
             st.info(f"⚡ **Blender Engine:** Detected at `{blender_path}`")
         with btn_col2:
             st.write("")
-            gen_3d_btn = st.button("🏗️ Generate 3D Model & Exterior Render", type="primary", use_container_width=True)
+            gen_3d_btn = st.button("🏗️ Generate 3D Model & Renders", type="primary", use_container_width=True)
 
         if gen_3d_btn:
-            with st.spinner("Executing headless Blender to extrude multi-floor geometry, apply materials, and render..."):
+            with st.spinner("Executing headless Blender to extrude geometry, place modern 3D furniture, apply PBR materials, and render dual views..."):
                 fp_dict = json.loads(floorplan.model_dump_json())
                 success, output_log = generate_3d_house_model(
                     floorplan_data=fp_dict,
-                    render_path=render_png_path,
+                    render_path=exterior_render_path,
+                    interior_render_path=interior_render_path,
                     glb_path=glb_model_path,
                     blend_path=blend_file_path,
                     blender_bin=blender_path
                 )
-                if success and os.path.exists(render_png_path):
-                    st.success("🎉 **3D House Model and Exterior Render generated successfully!**")
+                if success and (os.path.exists(exterior_render_path) or os.path.exists(interior_render_path)):
+                    st.success("🎉 **3D House Model, Exterior Render, and Furnished Cutaway generated successfully!**")
                 else:
                     st.error(f"Failed to generate 3D model:\n{output_log}")
 
-        # Display rendered image if available
-        if os.path.exists(render_png_path):
-            st.markdown("### 📸 Exterior Architectural Perspective (Raytraced)")
-            st.image(render_png_path, caption=f"Isometric Raytraced Exterior: {floorplan.title}", use_container_width=True)
+        # Display rendered images if available
+        has_ext = os.path.exists(exterior_render_path)
+        has_int = os.path.exists(interior_render_path)
 
-            d_col1, d_col2, d_col3 = st.columns(3)
+        if has_ext or has_int:
+            st.markdown("### 📸 Dual Architectural Views: Exterior & Furnished Interior Cutaway")
+            r_col1, r_col2 = st.columns(2)
+            with r_col1:
+                if has_ext:
+                    st.image(exterior_render_path, caption=f"Exterior Architectural View: {floorplan.title}", use_container_width=True)
+                else:
+                    st.info("Exterior architectural render pending...")
+            with r_col2:
+                if has_int:
+                    st.image(interior_render_path, caption="Furnished Interior Cutaway (Top-Down 45° Dollhouse View)", use_container_width=True)
+                else:
+                    st.info("Interior cutaway render pending...")
+
+            st.markdown("### 💾 Export Furnished 3D Model & High-Resolution Renders")
+            d_col1, d_col2, d_col3, d_col4 = st.columns(4)
             with d_col1:
-                with open(render_png_path, "rb") as f:
-                    st.download_button(
-                        "🖼️ Download 3D Render (PNG)",
-                        f.read(),
-                        file_name=f"{floorplan.id}_3d_render.png",
-                        mime="image/png",
-                        use_container_width=True
-                    )
-            with d_col2:
-                if os.path.exists(glb_model_path):
-                    with open(glb_model_path, "rb") as f:
+                if has_ext:
+                    with open(exterior_render_path, "rb") as f:
                         st.download_button(
-                            "📦 Download 3D Model (GLB)",
+                            "🖼️ Exterior Render (PNG)",
                             f.read(),
-                            file_name=f"{floorplan.id}_model.glb",
-                            mime="model/gltf-binary",
+                            file_name=f"{floorplan.id}_3d_exterior_render.png",
+                            mime="image/png",
+                            use_container_width=True
+                        )
+            with d_col2:
+                if has_int:
+                    with open(interior_render_path, "rb") as f:
+                        st.download_button(
+                            "🏡 Interior Cutaway (PNG)",
+                            f.read(),
+                            file_name=f"{floorplan.id}_3d_interior_cutaway.png",
+                            mime="image/png",
                             use_container_width=True
                         )
             with d_col3:
+                if os.path.exists(glb_model_path):
+                    with open(glb_model_path, "rb") as f:
+                        st.download_button(
+                            "📦 Furnished 3D Model (GLB)",
+                            f.read(),
+                            file_name=f"{floorplan.id}_house_interior_3d.glb",
+                            mime="model/gltf-binary",
+                            use_container_width=True
+                        )
+            with d_col4:
                 if os.path.exists(blend_file_path):
                     with open(blend_file_path, "rb") as f:
                         st.download_button(
-                            "🧊 Download Blender Project (.blend)",
+                            "🧊 Blender Project (.blend)",
                             f.read(),
                             file_name=f"{floorplan.id}_scene.blend",
                             mime="application/x-blender",
                             use_container_width=True
                         )
         else:
-            st.info("👆 Click **'Generate 3D Model & Exterior Render'** above to compile the 3D model and render an isometric view of your house.")
+            st.info("👆 Click **'Generate 3D Model & Renders'** above to compile the furnished 3D model and render both isometric exterior and interior dollhouse cutaway views.")
 
     # TAB 6: AI Architectural Consultant
     with tab6:
