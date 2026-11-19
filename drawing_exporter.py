@@ -32,19 +32,19 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from models.house_schema import FloorPlan, RoomType, CompassDirection
 
 
-# Room color palette for architectural 2D visualization
+# Room color palette for architectural 2D visualization (5-token palette aligned)
 ROOM_COLORS = {
-    RoomType.LIVING_ROOM: "#D4E6F1",      # Soft pastel blue
-    RoomType.MASTER_BEDROOM: "#FADBD8",   # Soft rose / peach (Earth)
-    RoomType.BEDROOM: "#FCF3CF",          # Warm light yellow
-    RoomType.KITCHEN: "#FDEBD0",          # Warm amber (Fire)
-    RoomType.PUJA_ROOM: "#D5F5E3",         # Mint green (Spiritual Ishanya)
-    RoomType.DINING_ROOM: "#E8DAEF",       # Lilac
-    RoomType.BATHROOM_WC: "#E5E8E8",       # Cool light grey
-    RoomType.STAIRCASE: "#EDBB99",         # Terracotta
-    RoomType.BALCONY: "#D1F2EB",           # Aqua
-    RoomType.PARKING: "#E5E7E9",           # Neutral slate grey for vehicle parking
-    RoomType.UTILITY: "#EAEDED",           # Light utility grey
+    RoomType.LIVING_ROOM: "#161B22",      # Deep architectural slate
+    RoomType.MASTER_BEDROOM: "#1F1A14",   # Earth tone slate (Nairutya)
+    RoomType.BEDROOM: "#181B20",          # Dark slate
+    RoomType.KITCHEN: "#241812",          # Warm ember charcoal (Agni)
+    RoomType.PUJA_ROOM: "#221E14",         # Sacred brass dark (Ishanya)
+    RoomType.DINING_ROOM: "#1A1B22",       # Slate
+    RoomType.BATHROOM_WC: "#14171A",       # Dark utility
+    RoomType.STAIRCASE: "#201712",         # Terracotta charcoal
+    RoomType.BALCONY: "#131920",           # Slate
+    RoomType.PARKING: "#111418",           # Deep obsidian parking
+    RoomType.UTILITY: "#131518",           # Slate
 }
 
 
@@ -74,24 +74,26 @@ def render_floorplan_2d(floorplan: FloorPlan, floor: int = 1, output_path: Optio
     floor_windows = floorplan.get_windows_for_floor(floor) if hasattr(floorplan, "get_windows_for_floor") else [win for win in floorplan.windows if getattr(win, "floor", 1) == floor]
 
     fig, ax = plt.subplots(figsize=(10, 10 * (l / max(w, 1.0))))
+    fig.patch.set_facecolor("#090B0E")
+    ax.set_facecolor("#090B0E")
     ax.set_aspect("equal")
 
-    # 1. Plot boundary (heavy dashed grey)
-    plot_rect = patches.Rectangle((0, 0), w, l, linewidth=2.2, edgecolor="#4A235A", facecolor="#FDFEFE", linestyle="--", label="Plot Boundary")
+    # 1. Plot boundary (crisp warm architectural vellum dashed line)
+    plot_rect = patches.Rectangle((0, 0), w, l, linewidth=2.0, edgecolor="#F4F2ED", facecolor="#0E1218", linestyle="--", label="Plot Boundary", alpha=0.9)
     ax.add_patch(plot_rect)
 
-    # 1b. NBC Setback / Building Line (Dashed Green)
+    # 1b. NBC Setback / Building Line (Sacred Brass / Gold)
     env_min_x, env_min_y, env_max_x, env_max_y = get_buildable_envelope(plot)
     env_rect = patches.Rectangle(
         (env_min_x, env_min_y), env_max_x - env_min_x, env_max_y - env_min_y,
-        linewidth=1.2, edgecolor="#27AE60", facecolor="none", linestyle="-.", label="NBC Building Envelope"
+        linewidth=1.4, edgecolor="#E5A93C", facecolor="none", linestyle="-.", label="NBC Building Envelope"
     )
     ax.add_patch(env_rect)
 
     # 2. Draw Rooms
     for r in floor_rooms:
-        c = ROOM_COLORS.get(r.room_type, "#EAECEE")
-        rect = patches.Rectangle((r.x, r.y), r.width, r.length, linewidth=1.8, edgecolor="#2C3E50", facecolor=c, alpha=0.9, zorder=2)
+        c = ROOM_COLORS.get(r.room_type, "#161B22")
+        rect = patches.Rectangle((r.x, r.y), r.width, r.length, linewidth=1.8, edgecolor="#F4F2ED", facecolor=c, alpha=0.95, zorder=2)
         ax.add_patch(rect)
 
         # Dynamic room text scaling & formatting
@@ -104,26 +106,26 @@ def render_floorplan_2d(floorplan: FloorPlan, floor: int = 1, output_path: Optio
         else:
             label_text = f"{r.name}\n{r.width:.1f}m x {r.length:.1f}m\n({r.area_sqft:.0f} sq.ft)\n[{r.zone.value}]"
 
-        ax.text(cx, cy, label_text, ha="center", va="center", fontsize=f_size, weight="bold", color="#1B2631", zorder=3,
-                bbox=dict(boxstyle="round,pad=0.25", facecolor="white", alpha=0.88, edgecolor="#BDC3C7", linewidth=0.6))
+        ax.text(cx, cy, label_text, ha="center", va="center", fontsize=f_size, weight="bold", color="#F4F2ED", zorder=3,
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#090B0E", alpha=0.85, edgecolor="#8E95A2", linewidth=0.7))
 
-    # 3. Draw Doors with swing arcs & door leaves
+    # 3. Draw Doors with swing arcs & door leaves (Terracotta Copper #D96B27)
     for d in floor_doors:
-        ax.plot(d.x, d.y, marker="o", markersize=4, color="#C0392B", zorder=4)
-        ax.plot([d.x, d.x + d.width * 0.7], [d.y, d.y + d.width * 0.7], color="#C0392B", linewidth=2.0, zorder=4)
-        door_arc = patches.Arc((d.x, d.y), d.width * 2, d.width * 2, angle=0, theta1=0, theta2=90, color="#C0392B", linestyle=":", linewidth=1.4, zorder=4)
+        ax.plot(d.x, d.y, marker="o", markersize=4, color="#D96B27", zorder=4)
+        ax.plot([d.x, d.x + d.width * 0.7], [d.y, d.y + d.width * 0.7], color="#D96B27", linewidth=2.0, zorder=4)
+        door_arc = patches.Arc((d.x, d.y), d.width * 2, d.width * 2, angle=0, theta1=0, theta2=90, color="#D96B27", linestyle=":", linewidth=1.4, zorder=4)
         ax.add_patch(door_arc)
 
-    # 4. Draw Windows
+    # 4. Draw Windows (Translucent cyan/slate)
     for win in floor_windows:
-        ax.plot([win.x - 0.45, win.x + 0.45], [win.y, win.y], color="#2980B9", linewidth=4.0, solid_capstyle="butt", zorder=4)
+        ax.plot([win.x - 0.45, win.x + 0.45], [win.y, win.y], color="#F4F2ED", linewidth=4.0, solid_capstyle="butt", zorder=4)
 
     # 5. North Compass Rose (Top Right)
     compass_x = w * 0.90
     compass_y = l * 0.90
     ax.annotate("N", xy=(compass_x, compass_y + (l * 0.05)), xytext=(compass_x, compass_y),
-                arrowprops=dict(facecolor="#E74C3C", edgecolor="#922B21", width=3, headwidth=9),
-                ha="center", va="center", fontsize=12, weight="bold", color="#C0392B", zorder=5)
+                arrowprops=dict(facecolor="#D96B27", edgecolor="#E5A93C", width=3, headwidth=9),
+                ha="center", va="center", fontsize=12, weight="bold", color="#E5A93C", zorder=5)
 
     # Axis and Dimension annotations
     floor_carpet = sum(r.area_sqm for r in floor_rooms)
@@ -134,14 +136,20 @@ def render_floorplan_2d(floorplan: FloorPlan, floor: int = 1, output_path: Optio
     ax.set_ylim(-l * 0.10, l * 1.10)
     title_str = (
         f"{floorplan.title} — {floor_name}\n"
-        f"Floor Built-up: {floor_builtup:.1f} m² ({floor_builtup*10.7639:.0f} sq.ft) | "
-        f"Overall Vastu Score: {floorplan.vastu_compliance_score:.1f}/100"
+        f"Built-up: {floor_builtup:.1f} m² ({floor_builtup*10.7639:.0f} sq.ft) | "
+        f"Vastu Harmony: {floorplan.vastu_compliance_score:.1f}/100"
     )
-    ax.set_title(title_str, fontsize=10.5, weight="bold", pad=15)
-    ax.set_xlabel(f"Width ({plot.width_m:.1f}m / {plot.plot_width:.1f} {plot.unit.value})", fontsize=9)
-    ax.set_ylabel(f"Length/Depth ({plot.length_m:.1f}m / {plot.plot_length:.1f} {plot.unit.value})", fontsize=9)
-    ax.grid(True, linestyle=":", alpha=0.35)
-    ax.legend(loc="lower right", fontsize=8, framealpha=0.85)
+    ax.set_title(title_str, fontsize=10.5, weight="bold", pad=15, color="#F4F2ED")
+    ax.set_xlabel(f"Width ({plot.width_m:.1f}m / {plot.plot_width:.1f} {plot.unit.value})", fontsize=9, color="#8E95A2")
+    ax.set_ylabel(f"Length/Depth ({plot.length_m:.1f}m / {plot.plot_length:.1f} {plot.unit.value})", fontsize=9, color="#8E95A2")
+    ax.tick_params(colors="#8E95A2")
+    for spine in ax.spines.values():
+        spine.set_color("#8E95A2")
+        spine.set_alpha(0.3)
+    ax.grid(True, linestyle=":", alpha=0.15, color="#8E95A2")
+    leg = ax.legend(loc="lower right", fontsize=8, facecolor="#090B0E", edgecolor="#8E95A2")
+    for text in leg.get_texts():
+        text.set_color("#F4F2ED")
 
     plt.tight_layout()
 

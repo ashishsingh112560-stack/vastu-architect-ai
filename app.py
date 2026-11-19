@@ -1,17 +1,27 @@
 """
 app.py
-Streamlit Web UI for Vastu Architect AI.
-Features interactive floor plan generation, Vastu & NBC audit dashboards,
-CAD/PDF downloads, BOQ material cost calculator, and AI Architectural Consultant.
+Streamlit Web Application & 3D Interactive Studio for Vastu Architect AI.
+Features:
+- Strict 5-token "Neo-Vedic Drafting Atelier" design system
+- Spotlight Bento HUD Cards
+- Animated Border-Beam AI Command Bar with Preset Chips
+- Asymmetric Split Hero Stage: 58% Three.js WebGL 3D Studio + 42% 2D Blueprint & Vastu Mandala
+- Complete Pill-Tabbed Workspace: Vastu Optimizer, NBC 2016, BOQ Calculator, Blender Cycles Studio, and CAD/PDF Export Center
 """
 
 import os
 import json
+import importlib
 import streamlit as st
 import pandas as pd
 from dotenv import load_dotenv
 
 load_dotenv()
+
+import ui_theme
+import viewer_3d
+importlib.reload(ui_theme)
+importlib.reload(viewer_3d)
 
 from models.house_schema import PlotInput, CompassDirection, UnitType, FloorPlan
 from floorplan_engine import generate_vastu_layout
@@ -23,78 +33,87 @@ from ai_assistant import (
 )
 from vastu_engine import get_zone_summary
 from blender_generator import generate_3d_house_model, find_blender_binary
+from ui_theme import (
+    inject_custom_theme,
+    render_brand_header,
+    render_hud_bento,
+    render_command_bar_container,
+    render_interactive_vastu_mandala_svg
+)
+from viewer_3d import render_interactive_3d_viewer
 
 
 def main():
     st.set_page_config(
-        page_title="Vastu Architect AI",
+        page_title="Vastu Architect AI — 3D Studio",
         page_icon="🏛️",
         layout="wide",
         initial_sidebar_state="expanded"
     )
 
-    st.markdown("""
-<style>
-    .main-header {
-        font-size: 2.2rem;
-        font-weight: 700;
-        color: #1A5276;
-        margin-bottom: 0px;
-    }
-    .sub-header {
-        font-size: 1.05rem;
-        color: #5D6D7E;
-        margin-bottom: 12px;
-    }
-    .metric-card {
-        background-color: #F8F9FA;
-        border-radius: 8px;
-        padding: 14px;
-        border-left: 4px solid #2980B9;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        height: 44px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        font-weight: 600;
-    }
-</style>
-""", unsafe_allow_html=True)
-    st.markdown('<p class="main-header">🏛️ Vastu Architect AI</p>', unsafe_allow_html=True)
-    st.markdown('<p class="sub-header">Automated Vastu Shastra & Indian NBC 2016 Compliant Floor Plans, CAD Exports & Material BOQ</p>', unsafe_allow_html=True)
+    # Inject Single-Source 5-Token Design System Theme
+    inject_custom_theme()
 
-    # Initialize session state for persistent parameters
+    # Studio Header
+    render_brand_header()
+
+    # Initialize Session State
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
             "width": 30.0,
-            "length": 45.0,
+            "length": 50.0,
             "unit": "Feet",
-            "facing": CompassDirection.EAST.value,
-            "bhk": 2,
-            "floors": 1,
-            "parking": False,
+            "facing": CompassDirection.NORTH.value,
+            "bhk": 3,
+            "floors": 2,
+            "parking": True,
             "tier": "Standard",
         }
 
-    # Top Conversational "AI Architect Prompt"
-    with st.container():
-        st.markdown("##### 💬 Conversational AI Architect Prompt")
-        col_in, col_btn = st.columns([5, 1])
-        with col_in:
-            ai_prompt_text = st.text_input(
-                "Describe your dream house requirements:",
-                placeholder="e.g. Design a 35x55 North-facing duplex with 4 bedrooms, pooja room, and car parking",
-                label_visibility="collapsed"
-            )
-        with col_btn:
-            ai_submit_btn = st.button("✨ Generate with AI", type="primary", use_container_width=True)
+    # Handle preset quick chips
+    preset_triggered = None
+    if "preset_prompt" in st.session_state and st.session_state.preset_prompt:
+        preset_triggered = st.session_state.preset_prompt
+        st.session_state.preset_prompt = None
 
-    if ai_submit_btn and ai_prompt_text:
-        with st.spinner("AI Architect is extracting specifications and synthesizing layout..."):
-            parsed = parse_natural_language_requirements(ai_prompt_text)
+    # Top Animated Border-Beam AI Command Bar
+    render_command_bar_container()
+    st.markdown('<div class="command-beam-box"><div class="command-inner">', unsafe_allow_html=True)
+    c_in, c_btn = st.columns([5, 1])
+    with c_in:
+        ai_prompt_val = st.text_input(
+            "Natural Language AI Architect Prompt",
+            placeholder="Type your dream house specs (e.g. 'Design a 35x55 North-facing duplex with 4 bedrooms, pooja room, and car parking')",
+            label_visibility="collapsed",
+            key="ai_prompt_input"
+        )
+    with c_btn:
+        ai_submit_btn = st.button("✨ Synthesize", type="primary", use_container_width=True)
+    st.markdown('</div></div>', unsafe_allow_html=True)
+
+    # Architectural Preset Chips
+    p_col1, p_col2, p_col3, p_col4 = st.columns(4)
+    with p_col1:
+        if st.button("🏷️ 30×50 East 3BHK Duplex", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 30x50 East-facing 3BHK duplex with parking and pooja room"
+            st.rerun()
+    with p_col2:
+        if st.button("🏷️ 25×45 South 2BHK", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with car parking"
+            st.rerun()
+    with p_col3:
+        if st.button("🏷️ 40×60 North 4BHK Villa", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with puja and double parking"
+            st.rerun()
+    with p_col4:
+        if st.button("🏷️ 35×55 West Duplex with Pooja", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 35x55 West-facing 3BHK duplex with balcony and pooja room"
+            st.rerun()
+
+    prompt_to_run = preset_triggered or (ai_prompt_val if ai_submit_btn else None)
+    if prompt_to_run:
+        with st.spinner("AI Architect is synthesizing spatial requirements and optimizing Vedic energy lines..."):
+            parsed = parse_natural_language_requirements(prompt_to_run)
             st.session_state.plot_params = {
                 "width": parsed.plot_width,
                 "length": parsed.plot_length,
@@ -111,14 +130,14 @@ def main():
             st.success(
                 f"✨ Generated: {parsed.plot_width:.1f} × {parsed.plot_length:.1f} {parsed.unit.value}, "
                 f"{parsed.facing.value}-facing, {parsed.target_bhk}BHK ({parsed.floors} Storey) with "
-                f"{'Parking' if parsed.include_parking else 'No Dedicated Parking'}."
+                f"{'Car Parking' if parsed.include_parking else 'No Parking'}."
             )
             st.rerun()
 
-    # Sidebar: Input Form
+    # Sidebar: CAD Parameter Inspector
     params = st.session_state.plot_params
     with st.sidebar:
-        st.header("📐 Plot & Design Parameters")
+        st.markdown("## 📐 CAD PARAMETERS")
 
         unit_idx = 0 if params.get("unit") == "Feet" else 1
         unit_str = st.radio("Measurement Unit", ["Feet", "Meters"], index=unit_idx, horizontal=True)
@@ -135,16 +154,16 @@ def main():
             )
         with col2:
             plot_l = st.number_input(
-                f"Length/Depth ({unit_str})",
+                f"Length ({unit_str})",
                 min_value=20.0 if unit == UnitType.FEET else 6.0,
                 max_value=300.0,
-                value=float(params.get("length", 45.0)),
+                value=float(params.get("length", 50.0)),
                 step=1.0
             )
 
         facing_opts = [
-            CompassDirection.EAST.value,
             CompassDirection.NORTH.value,
+            CompassDirection.EAST.value,
             CompassDirection.NORTH_EAST.value,
             CompassDirection.NORTH_WEST.value,
             CompassDirection.WEST.value,
@@ -152,7 +171,7 @@ def main():
             CompassDirection.SOUTH_EAST.value,
             CompassDirection.SOUTH_WEST.value,
         ]
-        curr_facing = params.get("facing", CompassDirection.EAST.value)
+        curr_facing = params.get("facing", CompassDirection.NORTH.value)
         facing_idx = facing_opts.index(curr_facing) if curr_facing in facing_opts else 0
         facing_val = st.selectbox("Plot Facing (Road Direction)", facing_opts, index=facing_idx)
         facing = CompassDirection(facing_val)
@@ -161,18 +180,18 @@ def main():
             "Target Configuration",
             min_value=1,
             max_value=5,
-            value=min(5, max(1, int(params.get("bhk", 2)))),
+            value=min(5, max(1, int(params.get("bhk", 3)))),
             format="%d BHK"
         )
-        curr_floors = int(params.get("floors", 1))
+        curr_floors = int(params.get("floors", 2))
         num_floors = st.selectbox(
             "Number of Floors / Storeys",
             [1, 2, 3],
-            index=[1, 2, 3].index(curr_floors) if curr_floors in [1, 2, 3] else 0,
-            format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground Floor Only)'}"
+            index=[1, 2, 3].index(curr_floors) if curr_floors in [1, 2, 3] else 1,
+            format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground Only)'}"
         )
-        include_parking = st.checkbox("Include Car Parking / Porch", value=bool(params.get("parking", False)))
-        
+        include_parking = st.checkbox("Include Car Parking / Porch", value=bool(params.get("parking", True)))
+
         tier_opts = ["Economy", "Standard", "Premium"]
         curr_tier = params.get("tier", "Standard")
         tier_idx = tier_opts.index(curr_tier) if curr_tier in tier_opts else 1
@@ -184,7 +203,7 @@ def main():
             rear_sb = st.number_input("Rear Setback (m)", min_value=0.0, value=1.5, step=0.5) if override_setbacks else None
             side_sb = st.number_input("Side Setback (m)", min_value=0.0, value=1.2, step=0.2) if override_setbacks else None
 
-        generate_btn = st.button("🚀 Generate Architectural Plan", type="primary", use_container_width=True)
+        generate_btn = st.button("🚀 Re-synthesize Layout", type="primary", use_container_width=True)
 
     # Handle manual sidebar regeneration
     if generate_btn:
@@ -217,7 +236,7 @@ def main():
             st.session_state.last_opt_report = None
             st.session_state.last_opt_explanation = None
 
-    # Initialize or refresh floorplan in state
+    # Ensure valid active floorplan
     if "floorplan" not in st.session_state or not hasattr(st.session_state.get("floorplan"), "num_floors"):
         plot_input = PlotInput(
             plot_width=plot_w,
@@ -238,109 +257,77 @@ def main():
     floorplan: FloorPlan = st.session_state.floorplan
     n_floors = getattr(floorplan, "num_floors", getattr(floorplan.plot, "floors", 1))
 
-    # KPI Top Metrics Banner
-    m_col1, m_col2, m_col3, m_col4 = st.columns(4)
-    with m_col1:
-        st.metric(
-            "Vastu Score",
-            f"{floorplan.vastu_compliance_score:.1f} / 100",
-            delta="High Harmony" if floorplan.vastu_compliance_score >= 80 else "Acceptable"
+    # Floating Spotlight Bento HUD Cards
+    cost_str = floorplan.cost_breakdown.formatted_total_inr if floorplan.cost_breakdown else "N/A"
+    render_hud_bento(
+        vastu_score=floorplan.vastu_compliance_score,
+        builtup_sqft=floorplan.total_builtup_area * 10.7639,
+        builtup_sqm=floorplan.total_builtup_area,
+        coverage_pct=floorplan.ground_coverage_pct,
+        cost_str=cost_str,
+        tier=floorplan.plot.budget_tier,
+        n_floors=n_floors
+    )
+
+    # ASYMMETRIC SPLIT HERO STAGE (58% WebGL 3D Studio / 42% 2D Blueprint & Mandala)
+    hero_col_3d, hero_col_2d = st.columns([58, 42], gap="medium")
+
+    with hero_col_3d:
+        st.markdown("#### 🌐 Interactive 3D WebGL Studio")
+        # Check for pre-existing or rendered Blender GLB model
+        glb_candidate = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
+        if not os.path.exists(glb_candidate):
+            glb_candidate = os.path.join(os.getcwd(), "house_interior_3d.glb")
+
+        render_interactive_3d_viewer(
+            floor_plan=floorplan,
+            vastu_report=floorplan.vastu_audit,
+            glb_path=glb_candidate if os.path.exists(glb_candidate) else None,
+            height=680
         )
-    with m_col2:
-        st.metric(
-            "Total Built-Up Area",
-            f"{floorplan.total_builtup_area * 10.7639:.0f} sq.ft",
-            f"{floorplan.total_builtup_area:.1f} m² ({n_floors} storeys)"
-        )
-    with m_col3:
-        st.metric("Ground Coverage", f"{floorplan.ground_coverage_pct:.1f}%", "NBC Limit: <= 65%")
-    with m_col4:
-        cost_str = floorplan.cost_breakdown.formatted_total_inr if floorplan.cost_breakdown else "N/A"
-        st.metric("Estimated Cost", cost_str, f"Tier: {floorplan.plot.budget_tier}")
 
-    st.divider()
-
-    # Multi-tab view
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
-        "📐 2D Floor Plan",
-        "🧭 Vastu Compliance Audit",
-        "🏛️ NBC Bylaws Report",
-        "💰 Cost & Material BOQ",
-        "🧊 3D House Model & Render",
-        "🤖 AI Architectural Consultant"
-    ])
-
-    # TAB 1: 2D Floor Plan
-    with tab1:
-        st.subheader("Architectural 2D Plan & Clearances")
+    with hero_col_2d:
+        st.markdown("#### 📐 2D Blueprint & Vedic Mandala")
 
         current_floor = 1
         if getattr(floorplan, "num_floors", 1) > 1:
-            floor_labels = {1: "Ground Floor", 2: "First Floor", 3: "Second / Roof Terrace"}
+            floor_labels = {1: "Ground Floor", 2: "First Floor", 3: "Second / Terrace"}
             avail_options = [floor_labels[f] for f in range(1, floorplan.num_floors + 1)]
-            selected_label = st.radio("🏢 Select Floor Level to View:", avail_options, horizontal=True)
+            selected_label = st.radio("🏢 Floor Level:", avail_options, horizontal=True)
             current_floor = [k for k, v in floor_labels.items() if v == selected_label][0]
 
         png_path = os.path.join(os.getcwd(), f"{floorplan.id}_floor{current_floor}_plan.png")
         render_floorplan_2d(floorplan, floor=current_floor, output_path=png_path)
+        if os.path.exists(png_path):
+            st.image(png_path, use_container_width=True)
 
-        c1, c2 = st.columns([3, 1])
-        with c1:
-            if os.path.exists(png_path):
-                st.image(png_path, use_container_width=True)
-        with c2:
-            st.markdown("### 📥 Project Exports")
-            if os.path.exists(png_path):
-                with open(png_path, "rb") as f:
-                    st.download_button(
-                        f"🖼️ Download Floor {current_floor} PNG",
-                        f.read(),
-                        file_name=f"{floorplan.id}_floor{current_floor}.png",
-                        mime="image/png",
-                        use_container_width=True
-                    )
+        # Interactive SVG Vastu Purusha Mandala
+        mandala_svg = render_interactive_vastu_mandala_svg(floorplan)
+        st.markdown(mandala_svg, unsafe_allow_html=True)
 
-            dxf_path = os.path.join(os.getcwd(), f"{floorplan.id}_cad.dxf")
-            export_floorplan_dxf(floorplan, dxf_path)
-            if os.path.exists(dxf_path):
-                with open(dxf_path, "rb") as f:
-                    st.download_button(
-                        "📐 Download AutoCAD DXF (All Floors)",
-                        f.read(),
-                        file_name=f"{floorplan.id}.dxf",
-                        mime="application/dxf",
-                        use_container_width=True
-                    )
+    # PILL-TABBED DETAILED WORKSPACE
+    st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "🧭 Vastu Shastra Audit & Optimizer",
+        "🏛️ Indian NBC 2016 Compliance",
+        "💰 Material & ₹ BOQ Estimator",
+        "📸 Ultra-HD Blender Raytraced Studio",
+        "📥 CAD / PDF / 3D GLB Export Center"
+    ])
 
-            pdf_path = os.path.join(os.getcwd(), f"{floorplan.id}_dossier.pdf")
-            export_architectural_pdf(floorplan, pdf_path)
-            if os.path.exists(pdf_path):
-                with open(pdf_path, "rb") as f:
-                    st.download_button(
-                        "📄 Download Client PDF Dossier (All Floors)",
-                        f.read(),
-                        file_name=f"{floorplan.id}_dossier.pdf",
-                        mime="application/pdf",
-                        use_container_width=True
-                    )
-
-    # TAB 2: Vastu Compliance Audit
-    with tab2:
-        st.subheader(f"Vastu Shastra Spatial Audit (Current Harmony: {floorplan.vastu_compliance_score:.1f}/100)")
-
-        # One-Click Vastu Optimizer Section
-        st.markdown("---")
+    # TAB 1: Vastu Audit & Optimizer
+    with tab1:
+        st.subheader(f"Vedic Spatial Compliance Audit (Overall Harmony: {floorplan.vastu_compliance_score:.1f}/100)")
+        
         opt_col1, opt_col2 = st.columns([3, 1])
         with opt_col1:
-            st.markdown("#### 🪄 Instant Vedic Spatial Optimization")
             st.caption(
                 "Detect suboptimal rooms (e.g. toilets or bedrooms in conflict quadrants) and shift them "
                 "toward their ideal Vedic quadrants: Master in SW (Nairutya), Kitchen in SE (Agni), "
                 "Toilets in NW (Vayu), and Puja in NE (Ishanya)."
             )
         with opt_col2:
-            st.write("")
-            optimize_btn = st.button("✨ One-Click Optimize Vastu", type="primary", use_container_width=True)
+            optimize_btn = st.button("🪄 One-Click Optimize Vastu", type="primary", use_container_width=True)
 
         if optimize_btn:
             with st.spinner("Analyzing spatial energy lines and computing optimal Vastu layout..."):
@@ -357,13 +344,11 @@ def main():
                 f"🎉 **Vastu Optimization Complete!** Harmony Score: **{rep['before_score']:.1f}/100** ➔ "
                 f"**{rep['after_score']:.1f}/100** ({delta_str} points delta)."
             )
-            with st.expander("📖 Homeowner Explanation & Vedic Realignment Details", expanded=True):
+            with st.expander("📖 Vedic Realignment Rationale & Room Adjustments", expanded=True):
                 if st.session_state.get("last_opt_explanation"):
                     st.markdown(st.session_state.last_opt_explanation)
-                st.markdown("**Applied Realignment Adjustments:**")
                 for opt in rep.get("optimizations", []):
                     st.markdown(f"- ✅ {opt}")
-        st.markdown("---")
 
         audit_records = []
         for item in floorplan.vastu_audit:
@@ -390,8 +375,8 @@ def main():
                     st.caption(f"Recommended: {', '.join(z_info.get('recommended_rooms', []))}")
                 idx += 1
 
-    # TAB 3: NBC Bylaws Report
-    with tab3:
+    # TAB 2: NBC 2016 Bylaws
+    with tab2:
         st.subheader("National Building Code (NBC 2016) Statutory Checks")
         nbc_records = []
         for n in floorplan.nbc_audit:
@@ -404,8 +389,8 @@ def main():
             })
         st.dataframe(pd.DataFrame(nbc_records), use_container_width=True)
 
-    # TAB 4: Cost & Material BOQ
-    with tab4:
+    # TAB 3: Cost & Material BOQ
+    with tab3:
         if floorplan.cost_breakdown:
             cb = floorplan.cost_breakdown
             st.subheader(f"Estimated Construction Budget: {cb.formatted_total_inr}")
@@ -430,10 +415,10 @@ def main():
             ])
             st.dataframe(boq_df, use_container_width=True)
 
-    # TAB 5: 3D House Model & Render
-    with tab5:
-        st.subheader("Automated Headless 3D House Visualization & Model Export")
-        st.caption("Extrudes multi-floor architecture from your floor plan into complete 3D geometry with foundation slab, walls, doors, windows, stairs, procedural modern furniture, materials, and three-point sun lighting.")
+    # TAB 4: Ultra-HD Blender Raytraced Studio
+    with tab4:
+        st.subheader("Headless Blender 5.3 Raytraced Visualization & Model Synthesis")
+        st.caption("Extrudes multi-floor architecture into full 3D geometry with foundation, walls, doors, windows, stairs, procedural modern furniture, PBR materials, and three-point sun lighting.")
 
         exterior_render_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_exterior_render.png")
         interior_render_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_interior_cutaway.png")
@@ -443,10 +428,10 @@ def main():
         btn_col1, btn_col2 = st.columns([2, 1])
         with btn_col1:
             blender_path = find_blender_binary()
-            st.info(f"⚡ **Blender Engine:** Detected at `{blender_path}`")
+            st.info(f"⚡ **Blender Raytracer:** Detected at `{blender_path}`")
         with btn_col2:
             st.write("")
-            gen_3d_btn = st.button("🏗️ Generate 3D Model & Renders", type="primary", use_container_width=True)
+            gen_3d_btn = st.button("🏗️ Render High-Res Dual Views & Export GLB", type="primary", use_container_width=True)
 
         if gen_3d_btn:
             with st.spinner("Executing headless Blender to extrude geometry, place modern 3D furniture, apply PBR materials, and render dual views..."):
@@ -460,100 +445,93 @@ def main():
                     blender_bin=blender_path
                 )
                 if success and (os.path.exists(exterior_render_path) or os.path.exists(interior_render_path)):
-                    st.success("🎉 **3D House Model, Exterior Render, and Furnished Cutaway generated successfully!**")
+                    st.success("🎉 **Raytraced Exterior & Furnished Interior Cutaway generated successfully!**")
+                    st.rerun()
                 else:
                     st.error(f"Failed to generate 3D model:\n{output_log}")
 
-        # Display rendered images if available
         has_ext = os.path.exists(exterior_render_path)
         has_int = os.path.exists(interior_render_path)
-
         if has_ext or has_int:
-            st.markdown("### 📸 Dual Architectural Views: Exterior & Furnished Interior Cutaway")
+            st.markdown("### 📸 Dual Architectural Renders")
             r_col1, r_col2 = st.columns(2)
             with r_col1:
                 if has_ext:
                     st.image(exterior_render_path, caption=f"Exterior Architectural View: {floorplan.title}", use_container_width=True)
-                else:
-                    st.info("Exterior architectural render pending...")
             with r_col2:
                 if has_int:
                     st.image(interior_render_path, caption="Furnished Interior Cutaway (Top-Down 45° Dollhouse View)", use_container_width=True)
-                else:
-                    st.info("Interior cutaway render pending...")
-
-            st.markdown("### 💾 Export Furnished 3D Model & High-Resolution Renders")
-            d_col1, d_col2, d_col3, d_col4 = st.columns(4)
-            with d_col1:
-                if has_ext:
-                    with open(exterior_render_path, "rb") as f:
-                        st.download_button(
-                            "🖼️ Exterior Render (PNG)",
-                            f.read(),
-                            file_name=f"{floorplan.id}_3d_exterior_render.png",
-                            mime="image/png",
-                            use_container_width=True
-                        )
-            with d_col2:
-                if has_int:
-                    with open(interior_render_path, "rb") as f:
-                        st.download_button(
-                            "🏡 Interior Cutaway (PNG)",
-                            f.read(),
-                            file_name=f"{floorplan.id}_3d_interior_cutaway.png",
-                            mime="image/png",
-                            use_container_width=True
-                        )
-            with d_col3:
-                if os.path.exists(glb_model_path):
-                    with open(glb_model_path, "rb") as f:
-                        st.download_button(
-                            "📦 Furnished 3D Model (GLB)",
-                            f.read(),
-                            file_name=f"{floorplan.id}_house_interior_3d.glb",
-                            mime="model/gltf-binary",
-                            use_container_width=True
-                        )
-            with d_col4:
-                if os.path.exists(blend_file_path):
-                    with open(blend_file_path, "rb") as f:
-                        st.download_button(
-                            "🧊 Blender Project (.blend)",
-                            f.read(),
-                            file_name=f"{floorplan.id}_scene.blend",
-                            mime="application/x-blender",
-                            use_container_width=True
-                        )
         else:
-            st.info("👆 Click **'Generate 3D Model & Renders'** above to compile the furnished 3D model and render both isometric exterior and interior dollhouse cutaway views.")
+            st.info("👆 Click **'Render High-Res Dual Views & Export GLB'** above to compile the 3D model and render both isometric exterior and interior dollhouse cutaway views.")
 
-    # TAB 6: AI Architectural Consultant
-    with tab6:
-        st.subheader("Natural Language Requirement Parser & Vedic Explainer")
-        user_prompt = st.text_area(
-            "Enter your requirements in free-form English:",
-            value="I have a 30x45 feet plot facing East, want a 2BHK house with standard budget and maximum Vastu compliance",
-            height=85
-        )
-        if st.button("🧠 Parse with AI & Update Plan", type="primary"):
-            with st.spinner("Analyzing requirements and synthesizing layout..."):
-                parsed_plot = parse_natural_language_requirements(user_prompt)
-                st.session_state.floorplan = generate_vastu_layout(parsed_plot)
-                st.session_state.plot_params = {
-                    "width": parsed_plot.plot_width,
-                    "length": parsed_plot.plot_length,
-                    "unit": "Feet" if parsed_plot.unit == UnitType.FEET else "Meters",
-                    "facing": parsed_plot.facing.value,
-                    "bhk": parsed_plot.target_bhk,
-                    "floors": parsed_plot.floors,
-                    "parking": parsed_plot.include_parking,
-                    "tier": parsed_plot.budget_tier
-                }
-                st.rerun()
+    # TAB 5: CAD / PDF / GLB Export Center
+    with tab5:
+        st.subheader("Professional Architectural Project Exports")
+        st.caption("One-click downloads for construction blueprints, CAD drafting layers, engineering PDF reports, and 3D scenes.")
 
-        st.markdown("### Architectural & Energy Rationale")
-        explanation = explain_design_choices(floorplan)
-        st.markdown(explanation)
+        d_col1, d_col2, d_col3, d_col4 = st.columns(4)
+
+        # DXF
+        dxf_path = os.path.join(os.getcwd(), f"{floorplan.id}_cad.dxf")
+        export_floorplan_dxf(floorplan, dxf_path)
+        with d_col1:
+            if os.path.exists(dxf_path):
+                with open(dxf_path, "rb") as f:
+                    st.download_button(
+                        "📐 Download AutoCAD DXF",
+                        f.read(),
+                        file_name=f"{floorplan.id}_cad.dxf",
+                        mime="application/dxf",
+                        use_container_width=True
+                    )
+
+        # PDF Dossier
+        pdf_path = os.path.join(os.getcwd(), f"{floorplan.id}_dossier.pdf")
+        export_architectural_pdf(floorplan, pdf_path)
+        with d_col2:
+            if os.path.exists(pdf_path):
+                with open(pdf_path, "rb") as f:
+                    st.download_button(
+                        "📄 Download Client PDF Dossier",
+                        f.read(),
+                        file_name=f"{floorplan.id}_dossier.pdf",
+                        mime="application/pdf",
+                        use_container_width=True
+                    )
+
+        # GLB 3D Model
+        glb_export_path = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
+        if not os.path.exists(glb_export_path):
+            glb_export_path = os.path.join(os.getcwd(), "house_interior_3d.glb")
+        with d_col3:
+            if os.path.exists(glb_export_path):
+                with open(glb_export_path, "rb") as f:
+                    st.download_button(
+                        "📦 Download Furnished 3D GLB",
+                        f.read(),
+                        file_name=f"{floorplan.id}_house_interior_3d.glb",
+                        mime="model/gltf-binary",
+                        use_container_width=True
+                    )
+            else:
+                st.button("📦 3D GLB (Generate in Tab 4)", disabled=True, use_container_width=True)
+
+        # Blender .blend project
+        blend_export_path = os.path.join(os.getcwd(), f"{floorplan.id}_scene.blend")
+        if not os.path.exists(blend_export_path):
+            blend_export_path = os.path.join(os.getcwd(), "house_interior_3d.blend")
+        with d_col4:
+            if os.path.exists(blend_export_path):
+                with open(blend_export_path, "rb") as f:
+                    st.download_button(
+                        "🧊 Download Blender Project",
+                        f.read(),
+                        file_name=f"{floorplan.id}_scene.blend",
+                        mime="application/x-blender",
+                        use_container_width=True
+                    )
+            else:
+                st.button("🧊 .blend Project (Generate in Tab 4)", disabled=True, use_container_width=True)
 
 
 if __name__ == "__main__":
