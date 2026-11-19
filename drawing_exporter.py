@@ -230,10 +230,10 @@ def export_floorplan_dxf(floorplan: FloorPlan, output_path: Optional[str] = None
     return output_path
 
 
-def export_architectural_pdf(floorplan: FloorPlan, output_path: Optional[str] = None) -> str:
+def export_architectural_pdf(floorplan: FloorPlan, output_path: Optional[str] = None, interior_plan: Optional[Any] = None) -> str:
     """
     Generates client-ready architectural compliance & cost estimation PDF dossier
-    incorporating drawings and audits for ALL floors.
+    incorporating drawings, audits for ALL floors, and interior design specifications.
     """
     if not output_path:
         output_path = os.path.join(os.getcwd(), f"{floorplan.id}_dossier.pdf")
@@ -337,6 +337,49 @@ def export_architectural_pdf(floorplan: FloorPlan, output_path: Optional[str] = 
             ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#EAEDED")),
         ]))
         story.append(c_table)
+        story.append(Spacer(1, 12))
+
+    # Section 4: Curated Interior Design & Furnishing Schedule
+    try:
+        from interior_designer import generate_interior_plan
+        if interior_plan is None:
+            style_name = getattr(floorplan.plot, "interior_style", "Neo-Vedic Teak & Brass")
+            interior_plan = generate_interior_plan(floorplan, style_name=style_name)
+
+        if interior_plan:
+            story.append(Paragraph(f"<b>4. Interior Design & Furnishing Schedule — {interior_plan.style_name}</b>", h2_style))
+            story.append(Paragraph(
+                f"<i>Theme: {interior_plan.tagline}</i> | "
+                f"<b>Total Interior Budget: {interior_plan.formatted_total_inr}</b> (Est. @ ₹{interior_plan.rate_per_sqft_inr:,.0f}/sq.ft base)",
+                body_style
+            ))
+            story.append(Spacer(1, 6))
+
+            interior_table_data = [["Room", "Zone & Element", "Flooring & Wall Finish", "Key Furniture Spec", "Est. ₹"]]
+            for r in interior_plan.rooms:
+                furn_summary = ", ".join(f["item"] for f in r.furniture_checklist[:2])
+                finish_summary = f"{r.flooring_material[:28]}... / {r.wall_finish[:25]}..."
+                interior_table_data.append([
+                    r.room_name,
+                    f"{r.vastu_zone}\n({r.element})",
+                    finish_summary,
+                    furn_summary,
+                    f"₹ {r.estimated_interior_cost_inr:,.0f}"
+                ])
+
+            i_table = Table(interior_table_data, colWidths=[90, 75, 175, 120, 60])
+            i_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#D96B27")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BDC3C7")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FAF7F2")]),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]))
+            story.append(i_table)
+    except Exception as e:
+        pass
 
     doc.build(story)
 

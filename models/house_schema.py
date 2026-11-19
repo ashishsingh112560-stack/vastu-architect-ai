@@ -53,6 +53,7 @@ class PlotInput(BaseModel):
     include_parking: bool = Field(default=False, description="Whether to include dedicated car parking/porch")
     floors: int = Field(default=1, ge=1, le=4, description="Number of storeys")
     budget_tier: str = Field(default="Standard", description="Construction finish tier: Economy, Standard, Premium")
+    interior_style: str = Field(default="Neo-Vedic Teak & Brass", description="Selected interior design theme")
     setback_front: Optional[float] = Field(default=None, description="Front setback override in meters")
     setback_rear: Optional[float] = Field(default=None, description="Rear setback override in meters")
     setback_side_left: Optional[float] = Field(default=None, description="Left setback override in meters")

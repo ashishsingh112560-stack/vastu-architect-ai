@@ -1,27 +1,30 @@
 """
 app.py
-Streamlit Web Application & 3D Interactive Studio for Vastu Architect AI.
-Features:
-- Strict 5-token "Neo-Vedic Drafting Atelier" design system
-- Spotlight Bento HUD Cards
-- Animated Border-Beam AI Command Bar with Preset Chips
-- Asymmetric Split Hero Stage: 58% Three.js WebGL 3D Studio + 42% 2D Blueprint & Vastu Mandala
-- Complete Pill-Tabbed Workspace: Vastu Optimizer, NBC 2016, BOQ Calculator, Blender Cycles Studio, and CAD/PDF Export Center
+Vastu Architect AI — Autonomous Generative BIM & Vedic Architecture Studio.
+Synchronized Split 2D CAD Blueprint + 3D WebGL Studio, AI Interior Design Engine,
+Vastu Shastra Compliance, NBC 2016 Bylaws, and Material BOQ Cost Estimator.
+Strictly Enforces our 5-Token Architectural Design System:
+  #090B0E, #F4F2ED, #8E95A2, #D96B27, #E5A93C
 """
 
+from __future__ import annotations
 import os
 import json
 import importlib
-import streamlit as st
 import pandas as pd
-from dotenv import load_dotenv
-
-load_dotenv()
+import streamlit as st
 
 import ui_theme
 import viewer_3d
+import interior_designer
+import cost_estimator
+import drawing_exporter
+
 importlib.reload(ui_theme)
 importlib.reload(viewer_3d)
+importlib.reload(interior_designer)
+importlib.reload(cost_estimator)
+importlib.reload(drawing_exporter)
 
 from models.house_schema import PlotInput, CompassDirection, UnitType, FloorPlan
 from floorplan_engine import generate_vastu_layout
@@ -41,11 +44,18 @@ from ui_theme import (
     render_interactive_vastu_mandala_svg
 )
 from viewer_3d import render_interactive_3d_viewer
+from interior_designer import (
+    generate_interior_plan,
+    get_available_styles,
+    get_style_details,
+    DEFAULT_STYLE
+)
+from cost_estimator import estimate_interior_cost
 
 
 def main():
     st.set_page_config(
-        page_title="Vastu Architect AI — 3D Studio",
+        page_title="Vastu Architect AI — Synchronized 2D/3D Studio",
         page_icon="🏛️",
         layout="wide",
         initial_sidebar_state="expanded"
@@ -68,6 +78,7 @@ def main():
             "floors": 2,
             "parking": True,
             "tier": "Standard",
+            "style": DEFAULT_STYLE
         }
 
     # Handle preset quick chips
@@ -83,7 +94,7 @@ def main():
     with c_in:
         ai_prompt_val = st.text_input(
             "Natural Language AI Architect Prompt",
-            placeholder="Type your dream house specs (e.g. 'Design a 35x55 North-facing duplex with 4 bedrooms, pooja room, and car parking')",
+            placeholder="Type your dream house specs (e.g. 'Design a 30x50 East 3BHK duplex with Warm Japandi interiors and pooja room')",
             label_visibility="collapsed",
             key="ai_prompt_input"
         )
@@ -91,23 +102,23 @@ def main():
         ai_submit_btn = st.button("✨ Synthesize", type="primary", use_container_width=True)
     st.markdown('</div></div>', unsafe_allow_html=True)
 
-    # Architectural Preset Chips
+    # Architectural Preset Chips with Curated Interior Styles
     p_col1, p_col2, p_col3, p_col4 = st.columns(4)
     with p_col1:
-        if st.button("🏷️ 30×50 East 3BHK Duplex", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 30x50 East-facing 3BHK duplex with parking and pooja room"
+        if st.button("🏷️ 30×50 East 3BHK Japandi", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 30x50 East-facing 3BHK duplex with Warm Japandi interiors, parking and pooja room"
             st.rerun()
     with p_col2:
-        if st.button("🏷️ 25×45 South 2BHK", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with car parking"
+        if st.button("🏷️ 25×45 South 2BHK Minimal", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with Modern Minimalist interiors and car parking"
             st.rerun()
     with p_col3:
-        if st.button("🏷️ 40×60 North 4BHK Villa", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with puja and double parking"
+        if st.button("🏷️ 40×60 North 4BHK Teak & Brass", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with Neo-Vedic Teak & Brass interiors and pooja room"
             st.rerun()
     with p_col4:
-        if st.button("🏷️ 35×55 West Duplex with Pooja", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 35x55 West-facing 3BHK duplex with balcony and pooja room"
+        if st.button("🏷️ 35×55 West Contemporary", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 35x55 West-facing 3BHK duplex with Contemporary Indian interiors, balcony and pooja room"
             st.rerun()
 
     prompt_to_run = preset_triggered or (ai_prompt_val if ai_submit_btn else None)
@@ -122,7 +133,8 @@ def main():
                 "bhk": parsed.target_bhk,
                 "floors": parsed.floors,
                 "parking": parsed.include_parking,
-                "tier": parsed.budget_tier
+                "tier": parsed.budget_tier,
+                "style": getattr(parsed, "interior_style", DEFAULT_STYLE)
             }
             st.session_state.floorplan = generate_vastu_layout(parsed)
             st.session_state.last_opt_report = None
@@ -130,7 +142,7 @@ def main():
             st.success(
                 f"✨ Generated: {parsed.plot_width:.1f} × {parsed.plot_length:.1f} {parsed.unit.value}, "
                 f"{parsed.facing.value}-facing, {parsed.target_bhk}BHK ({parsed.floors} Storey) with "
-                f"{'Car Parking' if parsed.include_parking else 'No Parking'}."
+                f"'{getattr(parsed, 'interior_style', DEFAULT_STYLE)}' interior style."
             )
             st.rerun()
 
@@ -197,6 +209,12 @@ def main():
         tier_idx = tier_opts.index(curr_tier) if curr_tier in tier_opts else 1
         budget_tier = st.selectbox("Construction Finishing Tier", tier_opts, index=tier_idx)
 
+        # Curated Interior Style Selector
+        style_opts = get_available_styles()
+        curr_style = params.get("style", DEFAULT_STYLE)
+        style_idx = style_opts.index(curr_style) if curr_style in style_opts else 0
+        interior_style = st.selectbox("🎨 Interior Design Theme", style_opts, index=style_idx)
+
         with st.expander("🛠️ Advanced NBC Setbacks"):
             override_setbacks = st.checkbox("Override Default NBC Setbacks")
             front_sb = st.number_input("Front Setback (m)", min_value=0.0, value=2.5, step=0.5) if override_setbacks else None
@@ -215,7 +233,8 @@ def main():
             "bhk": target_bhk,
             "floors": num_floors,
             "parking": include_parking,
-            "tier": budget_tier
+            "tier": budget_tier,
+            "style": interior_style
         }
         plot_input = PlotInput(
             plot_width=plot_w,
@@ -226,6 +245,7 @@ def main():
             floors=num_floors,
             include_parking=include_parking,
             budget_tier=budget_tier,
+            interior_style=interior_style,
             setback_front=front_sb,
             setback_rear=rear_sb,
             setback_side_left=side_sb,
@@ -247,6 +267,7 @@ def main():
             floors=num_floors,
             include_parking=include_parking,
             budget_tier=budget_tier,
+            interior_style=interior_style,
             setback_front=front_sb,
             setback_rear=rear_sb,
             setback_side_left=side_sb,
@@ -256,6 +277,10 @@ def main():
 
     floorplan: FloorPlan = st.session_state.floorplan
     n_floors = getattr(floorplan, "num_floors", getattr(floorplan.plot, "floors", 1))
+
+    # Generate or retrieve active Interior Plan
+    active_style_name = getattr(floorplan.plot, "interior_style", params.get("style", DEFAULT_STYLE))
+    interior_plan = generate_interior_plan(floorplan, style_name=active_style_name)
 
     # Floating Spotlight Bento HUD Cards
     cost_str = floorplan.cost_breakdown.formatted_total_inr if floorplan.cost_breakdown else "N/A"
@@ -269,48 +294,27 @@ def main():
         n_floors=n_floors
     )
 
-    # ASYMMETRIC SPLIT HERO STAGE (58% WebGL 3D Studio / 42% 2D Blueprint & Mandala)
-    hero_col_3d, hero_col_2d = st.columns([58, 42], gap="medium")
+    # SYNCHRONIZED SPLIT 2D CAD BLUEPRINT + 3D WEBGL STUDIO HERO STAGE
+    st.markdown("#### 🌐 Synchronized Spatial Stage (Interactive 2D Blueprint + 3D WebGL Studio)")
+    glb_candidate = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
+    if not os.path.exists(glb_candidate):
+        glb_candidate = os.path.join(os.getcwd(), "house_interior_3d.glb")
 
-    with hero_col_3d:
-        st.markdown("#### 🌐 Interactive 3D WebGL Studio")
-        # Check for pre-existing or rendered Blender GLB model
-        glb_candidate = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
-        if not os.path.exists(glb_candidate):
-            glb_candidate = os.path.join(os.getcwd(), "house_interior_3d.glb")
-
-        render_interactive_3d_viewer(
-            floor_plan=floorplan,
-            vastu_report=floorplan.vastu_audit,
-            glb_path=glb_candidate if os.path.exists(glb_candidate) else None,
-            height=680
-        )
-
-    with hero_col_2d:
-        st.markdown("#### 📐 2D Blueprint & Vedic Mandala")
-
-        current_floor = 1
-        if getattr(floorplan, "num_floors", 1) > 1:
-            floor_labels = {1: "Ground Floor", 2: "First Floor", 3: "Second / Terrace"}
-            avail_options = [floor_labels[f] for f in range(1, floorplan.num_floors + 1)]
-            selected_label = st.radio("🏢 Floor Level:", avail_options, horizontal=True)
-            current_floor = [k for k, v in floor_labels.items() if v == selected_label][0]
-
-        png_path = os.path.join(os.getcwd(), f"{floorplan.id}_floor{current_floor}_plan.png")
-        render_floorplan_2d(floorplan, floor=current_floor, output_path=png_path)
-        if os.path.exists(png_path):
-            st.image(png_path, use_container_width=True)
-
-        # Interactive SVG Vastu Purusha Mandala
-        mandala_svg = render_interactive_vastu_mandala_svg(floorplan)
-        st.markdown(mandala_svg, unsafe_allow_html=True)
+    render_interactive_3d_viewer(
+        floor_plan=floorplan,
+        interior_plan=interior_plan,
+        vastu_report=floorplan.vastu_audit,
+        glb_path=glb_candidate if os.path.exists(glb_candidate) else None,
+        height=720
+    )
 
     # PILL-TABBED DETAILED WORKSPACE
     st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
         "🧭 Vastu Shastra Audit & Optimizer",
         "🏛️ Indian NBC 2016 Compliance",
         "💰 Material & ₹ BOQ Estimator",
+        "🎨 Curated AI Interior Design Studio",
         "📸 Ultra-HD Blender Raytraced Studio",
         "📥 CAD / PDF / 3D GLB Export Center"
     ])
@@ -358,11 +362,16 @@ def main():
                 "Room": item.room_name,
                 "Assigned Zone": item.assigned_zone.value,
                 "Optimal Zones": pref,
-                "Score": f"{item.score:.0f}",
                 "Status": item.status,
-                "Audit Observation / Remedy": item.remedy or "Naturally optimal zone alignment."
+                "Score": f"{item.score:.0f}/100",
+                "Evaluation & Vedic Remedy": item.remedy if item.remedy else "Naturally aligned with cosmic flow."
             })
         st.dataframe(pd.DataFrame(audit_records), use_container_width=True)
+
+        # Interactive SVG Vastu Purusha Mandala Compass
+        st.markdown("### 🧭 Interactive Vastu Purusha Mandala Compass")
+        mandala_svg = render_interactive_vastu_mandala_svg(floorplan)
+        st.markdown(mandala_svg, unsafe_allow_html=True)
 
         with st.expander("📖 Vedic 8-Direction Zone Reference Guide"):
             zones = get_zone_summary()
@@ -404,6 +413,20 @@ def main():
             with c_c3:
                 st.warning(f"**MEP & Electrical (20%)**\n\n₹ {cb.mep_cost_inr:,.0f}")
 
+            # Optional Interior Furnishing Addition Toggle
+            st.markdown("### 🛋️ Interior Design & Woodwork Furnishing Add-on")
+            inc_interior = st.checkbox(
+                f"Include {interior_plan.style_name} Furnishing & Woodwork ({interior_plan.formatted_total_inr})",
+                value=True
+            )
+            if inc_interior:
+                grand_total = cb.total_estimated_cost_inr + interior_plan.total_interior_cost_inr
+                g_str = f"₹ {grand_total / 10000000:.2f} Cr" if grand_total >= 10000000 else f"₹ {grand_total / 100000:.2f} Lakhs"
+                st.success(
+                    f"🏷️ **Combined Construction + Interior Budget:** **{g_str}** "
+                    f"(Civil & Finishes: {cb.formatted_total_inr} + Interior: {interior_plan.formatted_total_inr})"
+                )
+
             st.markdown("### 🧱 Material Bill of Quantities (BOQ)")
             boq_df = pd.DataFrame([
                 {"Material Component": "Cement (Grade 43/53)", "Estimated Quantity": f"{cb.cement_bags:,} Bags (50kg)", "Estimated Share": "16%"},
@@ -415,9 +438,83 @@ def main():
             ])
             st.dataframe(boq_df, use_container_width=True)
 
-    # TAB 4: Ultra-HD Blender Raytraced Studio
+    # TAB 4: Curated AI Interior Design Studio
     with tab4:
-        st.subheader("Headless Blender 5.3 Raytraced Visualization & Model Synthesis")
+        st.subheader(f"🎨 Curated Interior Design Studio — {interior_plan.style_name}")
+        st.caption(f"**{interior_plan.tagline}** — {interior_plan.style_description}")
+
+        # Aesthetic Palette Swatches Banner
+        t_mat = interior_plan.theme_materials
+        sw_col1, sw_col2, sw_col3, sw_col4, sw_col5 = st.columns(5)
+        with sw_col1:
+            st.markdown(
+                f"<div style='background:{t_mat.get('wall_color_hex', '#FAF8F5')}; width:100%; height:40px; border-radius:6px; border:1px solid rgba(244,242,237,0.2); margin-bottom:6px;'></div>"
+                f"<div style='font-family:\"JetBrains Mono\", monospace; font-size:0.75rem; color:#F4F2ED;'>Wall Lime-wash</div>"
+                f"<div style='font-size:0.65rem; color:#8E95A2;'>{t_mat.get('wall_color_hex', '#FAF8F5')}</div>",
+                unsafe_allow_html=True
+            )
+        with sw_col2:
+            st.markdown(
+                f"<div style='background:{t_mat.get('flooring_hex', '#E8DFD1')}; width:100%; height:40px; border-radius:6px; border:1px solid rgba(244,242,237,0.2); margin-bottom:6px;'></div>"
+                f"<div style='font-family:\"JetBrains Mono\", monospace; font-size:0.75rem; color:#F4F2ED;'>Flooring Spec</div>"
+                f"<div style='font-size:0.65rem; color:#8E95A2;'>{t_mat.get('flooring_hex', '#E8DFD1')}</div>",
+                unsafe_allow_html=True
+            )
+        with sw_col3:
+            st.markdown(
+                f"<div style='background:{t_mat.get('wood_hex', '#7A4A24')}; width:100%; height:40px; border-radius:6px; border:1px solid rgba(244,242,237,0.2); margin-bottom:6px;'></div>"
+                f"<div style='font-family:\"JetBrains Mono\", monospace; font-size:0.75rem; color:#F4F2ED;'>Wood Veneer</div>"
+                f"<div style='font-size:0.65rem; color:#8E95A2;'>{t_mat.get('wood_hex', '#7A4A24')}</div>",
+                unsafe_allow_html=True
+            )
+        with sw_col4:
+            st.markdown(
+                f"<div style='background:{t_mat.get('metal_hex', '#E5A93C')}; width:100%; height:40px; border-radius:6px; border:1px solid rgba(244,242,237,0.2); margin-bottom:6px;'></div>"
+                f"<div style='font-family:\"JetBrains Mono\", monospace; font-size:0.75rem; color:#F4F2ED;'>Metal Accents</div>"
+                f"<div style='font-size:0.65rem; color:#8E95A2;'>{t_mat.get('metal_hex', '#E5A93C')}</div>",
+                unsafe_allow_html=True
+            )
+        with sw_col5:
+            st.markdown(
+                f"<div style='background:{t_mat.get('fabric_hex', '#D96B27')}; width:100%; height:40px; border-radius:6px; border:1px solid rgba(244,242,237,0.2); margin-bottom:6px;'></div>"
+                f"<div style='font-family:\"JetBrains Mono\", monospace; font-size:0.75rem; color:#F4F2ED;'>Textiles & Upholstery</div>"
+                f"<div style='font-size:0.65rem; color:#8E95A2;'>{t_mat.get('fabric_hex', '#D96B27')}</div>",
+                unsafe_allow_html=True
+            )
+
+        st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+        st.info(
+            f"💡 **Estimated Total Interior Budget:** **{interior_plan.formatted_total_inr}** "
+            f"(@ ₹{interior_plan.rate_per_sqft_inr:,.0f}/sq.ft base rate) | "
+            f"**Lighting:** {interior_plan.lighting_temperature} | "
+            f"**Ceiling:** {t_mat.get('false_ceiling', 'Gypsum with cove')}"
+        )
+
+        st.markdown("### 📋 Room-by-Room Interior Architecture & Furnishing Schedule")
+        for spec in interior_plan.rooms:
+            with st.expander(f"🚪 {spec.room_name} (Floor {spec.floor}) — {spec.width_ft:.1f}' × {spec.length_ft:.1f}' ({spec.area_sqft:.0f} sq.ft) — ₹ {spec.estimated_interior_cost_inr:,.0f}", expanded=False):
+                r_c1, r_c2 = st.columns([1, 1])
+                with r_c1:
+                    st.markdown(f"**Vastu Zone & Element:** `{spec.vastu_zone}` ({spec.element})")
+                    st.markdown(f"**Wall Finish:** {spec.wall_finish}")
+                    st.markdown(f"**Flooring Material:** {spec.flooring_material}")
+                    st.markdown(f"**False Ceiling:** {spec.false_ceiling}")
+                    st.markdown("**Lighting Plan:**")
+                    for l_circuit in spec.lighting_plan:
+                        st.markdown(f"- 💡 {l_circuit}")
+
+                with r_c2:
+                    st.markdown("**Furniture & Fixture Checklist:**")
+                    for furn in spec.furniture_checklist:
+                        st.markdown(f"- 🛋️ **{furn['item']}** ({furn['dimensions']}) — *{furn['material']}*")
+                    st.markdown("**Curated Styling Accents:**")
+                    for dec in spec.decor_accents:
+                        st.markdown(f"- 🏺 {dec}")
+                    st.metric("Estimated Room Furnishing Cost", f"₹ {spec.estimated_interior_cost_inr:,.0f}")
+
+    # TAB 5: Ultra-HD Blender Raytraced Studio
+    with tab5:
+        st.subheader("Headless Blender Raytraced Visualization & Model Synthesis")
         st.caption("Extrudes multi-floor architecture into full 3D geometry with foundation, walls, doors, windows, stairs, procedural modern furniture, PBR materials, and three-point sun lighting.")
 
         exterior_render_path = os.path.join(os.getcwd(), f"{floorplan.id}_3d_exterior_render.png")
@@ -464,8 +561,8 @@ def main():
         else:
             st.info("👆 Click **'Render High-Res Dual Views & Export GLB'** above to compile the 3D model and render both isometric exterior and interior dollhouse cutaway views.")
 
-    # TAB 5: CAD / PDF / GLB Export Center
-    with tab5:
+    # TAB 6: CAD / PDF / GLB Export Center
+    with tab6:
         st.subheader("Professional Architectural Project Exports")
         st.caption("One-click downloads for construction blueprints, CAD drafting layers, engineering PDF reports, and 3D scenes.")
 
@@ -485,9 +582,9 @@ def main():
                         use_container_width=True
                     )
 
-        # PDF Dossier
+        # PDF Dossier (Incorporating Interior Schedule)
         pdf_path = os.path.join(os.getcwd(), f"{floorplan.id}_dossier.pdf")
-        export_architectural_pdf(floorplan, pdf_path)
+        export_architectural_pdf(floorplan, pdf_path, interior_plan=interior_plan)
         with d_col2:
             if os.path.exists(pdf_path):
                 with open(pdf_path, "rb") as f:
@@ -514,7 +611,7 @@ def main():
                         use_container_width=True
                     )
             else:
-                st.button("📦 3D GLB (Generate in Tab 4)", disabled=True, use_container_width=True)
+                st.button("📦 3D GLB (Generate in Tab 5)", disabled=True, use_container_width=True)
 
         # Blender .blend project
         blend_export_path = os.path.join(os.getcwd(), f"{floorplan.id}_scene.blend")
@@ -531,7 +628,7 @@ def main():
                         use_container_width=True
                     )
             else:
-                st.button("🧊 .blend Project (Generate in Tab 4)", disabled=True, use_container_width=True)
+                st.button("🧊 .blend Project (Generate in Tab 5)", disabled=True, use_container_width=True)
 
 
 if __name__ == "__main__":

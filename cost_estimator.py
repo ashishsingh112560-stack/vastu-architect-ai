@@ -77,3 +77,47 @@ def estimate_construction_cost(built_up_area_sqm: float, tier: str = "Standard")
         aggregate_cft=aggregate_cft,
         bricks_count=bricks_count
     )
+
+
+def estimate_interior_cost(built_up_area_sqft: float, style_name: str = "Neo-Vedic Teak & Brass") -> Dict[str, Any]:
+    """
+    Estimates interior design, modular woodwork, and furnishing cost.
+    Rates vary by style:
+    - Neo-Vedic Teak & Brass: ~₹1,850/sqft
+    - Modern Minimalist: ~₹1,650/sqft
+    - Contemporary Indian: ~₹2,100/sqft
+    - Warm Japandi: ~₹1,950/sqft
+    """
+    style_rates = {
+        "Neo-Vedic Teak & Brass": 1850.0,
+        "Modern Minimalist": 1650.0,
+        "Contemporary Indian": 2100.0,
+        "Warm Japandi": 1950.0
+    }
+    rate = style_rates.get(style_name, 1850.0)
+    total_cost = round(built_up_area_sqft * rate, 2)
+    woodwork_cost = round(total_cost * 0.50, 2)
+    false_ceiling_lighting = round(total_cost * 0.22, 2)
+    flooring_wall_finishes = round(total_cost * 0.16, 2)
+    decor_soft_furnishings = round(total_cost * 0.12, 2)
+
+    if total_cost >= 10000000:
+        formatted_total = f"₹ {total_cost / 10000000:.2f} Cr"
+    elif total_cost >= 100000:
+        formatted_total = f"₹ {total_cost / 100000:.2f} Lakhs"
+    else:
+        formatted_total = f"₹ {total_cost:,.0f}"
+
+    return {
+        "style_name": style_name,
+        "rate_per_sqft": rate,
+        "built_up_sqft": built_up_area_sqft,
+        "total_interior_cost_inr": total_cost,
+        "formatted_total": formatted_total,
+        "breakdown": {
+            "modular_woodwork_inr": woodwork_cost,
+            "false_ceiling_lighting_inr": false_ceiling_lighting,
+            "flooring_wall_finishes_inr": flooring_wall_finishes,
+            "decor_soft_furnishings_inr": decor_soft_furnishings
+        }
+    }

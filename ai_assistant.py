@@ -47,7 +47,17 @@ PLOT_INPUT_SCHEMA: Dict[str, Any] = {
         "bathrooms": {"type": "integer", "description": "Number of bathrooms"},
         "parking": {"type": "boolean", "description": "Whether dedicated car parking/porch is needed"},
         "pooja_room": {"type": "boolean", "description": "Whether dedicated pooja room is requested"},
-        "budget_tier": {"type": "string", "enum": ["Economy", "Standard", "Premium"]}
+        "budget_tier": {"type": "string", "enum": ["Economy", "Standard", "Premium"]},
+        "interior_style": {
+            "type": "string",
+            "enum": [
+                "Neo-Vedic Teak & Brass",
+                "Modern Minimalist",
+                "Contemporary Indian",
+                "Warm Japandi"
+            ],
+            "description": "Selected interior design style theme"
+        }
     },
     "required": [
         "plot_width", "plot_length", "unit", "facing",
@@ -177,6 +187,11 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
         tier_raw = str(d.get("budget_tier", "Standard")).capitalize()
         tier = tier_raw if tier_raw in ["Economy", "Standard", "Premium"] else "Standard"
 
+        # Interior Style resolution
+        style_raw = str(d.get("interior_style", "Neo-Vedic Teak & Brass"))
+        valid_styles = ["Neo-Vedic Teak & Brass", "Modern Minimalist", "Contemporary Indian", "Warm Japandi"]
+        style = style_raw if style_raw in valid_styles else "Neo-Vedic Teak & Brass"
+
         return PlotInput(
             plot_width=w,
             plot_length=l,
@@ -185,7 +200,8 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
             target_bhk=bhk,
             floors=floors,
             include_parking=parking,
-            budget_tier=tier
+            budget_tier=tier,
+            interior_style=style
         )
     except Exception:
         return None
@@ -249,6 +265,17 @@ def _parse_heuristic(prompt: str) -> PlotInput:
     elif "economy" in text or "budget" in text or "low cost" in text:
         tier = "Economy"
 
+    # Interior Style Detection
+    interior_style = "Neo-Vedic Teak & Brass"
+    if "japandi" in text or "wabi" in text or "scandi" in text:
+        interior_style = "Warm Japandi"
+    elif "minimalist" in text or "minimal" in text or "monolith" in text:
+        interior_style = "Modern Minimalist"
+    elif "contemporary" in text or "jaali" in text:
+        interior_style = "Contemporary Indian"
+    elif "teak" in text or "brass" in text or "vedic" in text or "neo-vedic" in text:
+        interior_style = "Neo-Vedic Teak & Brass"
+
     return PlotInput(
         plot_width=w_val,
         plot_length=l_val,
@@ -257,7 +284,8 @@ def _parse_heuristic(prompt: str) -> PlotInput:
         target_bhk=bhk,
         floors=floors,
         include_parking=has_parking,
-        budget_tier=tier
+        budget_tier=tier,
+        interior_style=interior_style
     )
 
 

@@ -1,0 +1,136 @@
+{
+  "styles": {
+    "Neo-Vedic Teak & Brass": {
+      "name": "Neo-Vedic Teak & Brass",
+      "description": "Sacred architectural warmth blending sustainably sourced Burma teak veneers, honed Italian travertine/porcelain flooring, brushed brass inlay detailing, and warm 3000K indirect cove lighting.",
+      "tagline": "Timeless Vedic Elegance & Natural Warmth",
+      "materials": {
+        "wall_finish": "Warm ivory lime-wash with subtle travertine textural finish",
+        "wall_color_hex": "#FAF8F5",
+        "wall_accent_hex": "#E5A93C",
+        "flooring_material": "Italian beige travertine / warm porcelain tiles (800x1600mm)",
+        "flooring_hex": "#E8DFD1",
+        "wood_finish": "Warm Burma teak veneer with matte polyurethane finish",
+        "wood_hex": "#7A4A24",
+        "metal_accent": "Brushed sacred brass with subtle satin lacquer",
+        "metal_hex": "#E5A93C",
+        "fabric_upholstery": "Raw khadi silk and woven cotton in terracotta and amber",
+        "fabric_hex": "#D96B27",
+        "false_ceiling": "Gypsum board false ceiling with 3000K warm LED cove and brass reveal bead",
+        "lighting_temperature": "3000K Warm White"
+      },
+      "lighting": {
+        "ambient": "3000K warm diffused cove LED strips (14W/m, CRI > 90)",
+        "task": "Brass finish surface-mounted directional COB spotlights",
+        "accent": "Brushed brass tubular suspension pendants and warm wall sconces"
+      },
+      "rate_per_sqft_inr": 1850,
+      "vastu_element_palette": {
+        "Water": {"accent_name": "Pearl Aqua / Silver White", "accent_hex": "#D4E6F1", "wall_tint_hex": "#F4F8FA"},
+        "Fire": {"accent_name": "Terracotta Amber / Sacred Copper", "accent_hex": "#D96B27", "wall_tint_hex": "#FAF2EC"},
+        "Earth": {"accent_name": "Warm Teak / Ocher Sand", "accent_hex": "#7A4A24", "wall_tint_hex": "#F7F3EE"},
+        "Air": {"accent_name": "Champagne Ivory / Subtle Slate", "accent_hex": "#B5A795", "wall_tint_hex": "#F8F7F4"},
+        "Space": {"accent_name": "Sacred Brass / Gold Inlay", "accent_hex": "#E5A93C", "wall_tint_hex": "#FCFBF7"}
+      }
+    },
+    "Modern Minimalist": {
+      "name": "Modern Minimalist",
+      "description": "Architectural purity characterized by matte off-white fluted wall panels, monolithic light-grey micro-cement flooring, recessed magnetic linear LED profiles, and low-profile modular furniture.",
+      "tagline": "Functional Precision & Monolithic Serenity",
+      "materials": {
+        "wall_finish": "Ultra-matte off-white with vertical fluted MDF panels",
+        "wall_color_hex": "#F0EFEB",
+        "wall_accent_hex": "#3A3D40",
+        "flooring_material": "Seamless light-grey micro-cement with satin protective sealer",
+        "flooring_hex": "#D5D6D5",
+        "wood_finish": "Smoked oak with ultra-matte waterborne open-pore finish",
+        "wood_hex": "#424446",
+        "metal_accent": "Matte black powder-coated aluminum and dark gunmetal",
+        "metal_hex": "#1A1C1E",
+        "fabric_upholstery": "Textured wool bouclé and natural slate-grey linen",
+        "fabric_hex": "#8E95A2",
+        "false_ceiling": "Monolithic drywall ceiling with 15mm architectural perimeter shadow reveal",
+        "lighting_temperature": "4000K Clean Architectural White"
+      },
+      "lighting": {
+        "ambient": "4000K recessed magnetic linear track channels with diffusers",
+        "task": "Deep-set anti-glare architectural darklight downlights (UGR < 16)",
+        "accent": "Minimalist matte black slim vertical pendant rods"
+      },
+      "rate_per_sqft_inr": 1650,
+      "vastu_element_palette": {
+        "Water": {"accent_name": "Crisp Ice Mist / Platinum", "accent_hex": "#BDC3C7", "wall_tint_hex": "#F2F4F4"},
+        "Fire": {"accent_name": "Muted Terracotta / Oxide Accent", "accent_hex": "#C0392B", "wall_tint_hex": "#F9EBEA"},
+        "Earth": {"accent_name": "Smoked Charcoal / Deep Slate", "accent_hex": "#34495E", "wall_tint_hex": "#EAECEE"},
+        "Air": {"accent_name": "Pure Chalk / Titanium Grey", "accent_hex": "#7F8C8D", "wall_tint_hex": "#F2F3F4"},
+        "Space": {"accent_name": "Architectural Monolith White", "accent_hex": "#ECF0F1", "wall_tint_hex": "#FBFCFC"}
+      }
+    },
+    "Contemporary Indian": {
+      "name": "Contemporary Indian",
+      "description": "A celebration of modern regional craft pairing rich Sheesham and walnut woodwork, CNC-cut wooden jaali screens, polished statuario vitrified marble, and warm brass/copper accents.",
+      "tagline": "Heritage Craftsmanship in a Contemporary Silhouette",
+      "materials": {
+        "wall_finish": "Subtle Dholpur sandstone textured plaster with terracotta feature panels",
+        "wall_color_hex": "#F6F1EA",
+        "wall_accent_hex": "#D96B27",
+        "flooring_material": "Large-format polished vitrified statuario marble tiles (1200x1200mm)",
+        "flooring_hex": "#EAE6DE",
+        "wood_finish": "Rich Sheesham and American walnut with hand-rubbed oil finish",
+        "wood_hex": "#5A2E17",
+        "metal_accent": "Antique copper and hammered brass hardware",
+        "metal_hex": "#B87333",
+        "fabric_upholstery": "Handloom block-printed cotton, raw jute, and mustard ochre silk",
+        "fabric_hex": "#C87D20",
+        "false_ceiling": "Coffered gypsum ceiling with solid wooden perimeter rafters and warm LED strips",
+        "lighting_temperature": "2700K Deep Warm Amber"
+      },
+      "lighting": {
+        "ambient": "2700K warm amber continuous cove illumination",
+        "task": "Swivel warm brass spot fixtures over artwork and work counters",
+        "accent": "Handcrafted perforated brass lanterns casting geometric jaali shadow patterns"
+      },
+      "rate_per_sqft_inr": 2100,
+      "vastu_element_palette": {
+        "Water": {"accent_name": "Vedic Lotus Silver / Ganga Water", "accent_hex": "#A9CCE3", "wall_tint_hex": "#EAF2F8"},
+        "Fire": {"accent_name": "Agni Copper / Saffron Ochre", "accent_hex": "#D96B27", "wall_tint_hex": "#FBEEE6"},
+        "Earth": {"accent_name": "Rich Sheesham / Sandstone Clay", "accent_hex": "#5A2E17", "wall_tint_hex": "#F5EEF8"},
+        "Air": {"accent_name": "Monsoon Pearl / Pale Khadi", "accent_hex": "#A2D9CE", "wall_tint_hex": "#E8F8F5"},
+        "Space": {"accent_name": "Brahma Gold / Sacred Brass", "accent_hex": "#E5A93C", "wall_tint_hex": "#FEF9E7"}
+      }
+    },
+    "Warm Japandi": {
+      "name": "Warm Japandi",
+      "description": "Harmonious union of Japanese Wabi-Sabi simplicity and Scandinavian warmth featuring blonde ash and white oak slats, textured mineral limewash, natural bouclé fabrics, and diffused washi paper lighting.",
+      "tagline": "Tactile Wabi-Sabi Harmony & Organic Caliber",
+      "materials": {
+        "wall_finish": "Natural mineral limewash in warm bone white with acoustic oak slat wall cladding",
+        "wall_color_hex": "#EFECE6",
+        "wall_accent_hex": "#B8A389",
+        "flooring_material": "Wide-plank natural engineered light oak wood flooring with matte UV oil finish",
+        "flooring_hex": "#D9C8B2",
+        "wood_finish": "Natural Japanese blonde ash and pale white oak with transparent matte finish",
+        "wood_hex": "#A68661",
+        "metal_accent": "Muted champagne bronze and soft brushed nickel",
+        "metal_hex": "#9B8F7D",
+        "fabric_upholstery": "Heavy unbleached linen, textured oatmeal bouclé, and organic hemp",
+        "fabric_hex": "#C7BEAF",
+        "false_ceiling": "Flush acoustic plasterboard with recessed blonde timber reveals",
+        "lighting_temperature": "2800K Soft Organic Glow"
+      },
+      "lighting": {
+        "ambient": "2800K low-glare perimeter indirect cove LEDs",
+        "task": "Minimalist cylindrical surface downlights in textured chalk white",
+        "accent": "Suspended organic Noguchi-style washi paper globe pendants"
+      },
+      "rate_per_sqft_inr": 1950,
+      "vastu_element_palette": {
+        "Water": {"accent_name": "Morning Mist / Pale Riverstone", "accent_hex": "#D0D7D9", "wall_tint_hex": "#F4F6F6"},
+        "Fire": {"accent_name": "Muted Terracotta Sand / Sunbaked Clay", "accent_hex": "#C27D56", "wall_tint_hex": "#FAF0E8"},
+        "Earth": {"accent_name": "Blonde Oak / Bamboo Cane", "accent_hex": "#A68661", "wall_tint_hex": "#F5EFE6"},
+        "Air": {"accent_name": "Diffused Washi / Flax White", "accent_hex": "#DCD7CE", "wall_tint_hex": "#F8F6F1"},
+        "Space": {"accent_name": "Subtle Champagne Brass / Sunlight", "accent_hex": "#D6C2A2", "wall_tint_hex": "#FAF7F2"}
+      }
+    }
+  }
+}

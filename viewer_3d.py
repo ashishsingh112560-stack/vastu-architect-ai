@@ -1,12 +1,12 @@
 """
 viewer_3d.py
-Interactive Real-Time 3D WebGL Studio for Vastu Architect AI.
-Renders an interactive Three.js viewport via streamlit.components.v1.html using the strict 5-token palette:
-- almost_black: #090B0E
-- almost_white: #F4F2ED
-- secondary_text: #8E95A2
-- primary: #D96B27 (Terracotta Copper)
-- accent: #E5A93C (Sacred Vastu Brass/Gold)
+Synchronized Split 2D Blueprint + 3D WebGL Studio for Vastu Architect AI.
+Renders an interactive Two-Stage Workspace:
+- Left: Interactive 2D CAD SVG Blueprint with real-time room highlight and click events.
+- Right: Three.js WebGL 3D Studio with smooth camera fly-to animation, style-driven materials,
+  enriched room furniture, solar path shadows, and floating Room Interior & Vastu Card.
+Strict 5-Token Color Palette:
+  #090B0E, #F4F2ED, #8E95A2, #D96B27, #E5A93C
 """
 
 from __future__ import annotations
@@ -18,27 +18,36 @@ import streamlit.components.v1 as components
 from typing import Dict, Any, Optional, List
 
 from models.house_schema import FloorPlan
+from interior_designer import generate_interior_plan, InteriorPlan, DEFAULT_STYLE
 
 
 def render_interactive_3d_viewer(
     floor_plan: FloorPlan,
+    interior_plan: Optional[InteriorPlan] = None,
     vastu_report: Optional[List[Any]] = None,
     glb_path: Optional[str] = None,
     tokens: Optional[Dict[str, Any]] = None,
-    height: int = 680
+    height: int = 720
 ):
     """
-    Renders an interactive real-time 3D WebGL studio embedded in Streamlit.
+    Renders the synchronized split 2D CAD blueprint and 3D WebGL studio embedded in Streamlit.
     Features:
-    - Procedural 3D multi-floor extrusion from FloorPlan JSON (walls, slabs, doors, windows, stairs, furniture)
-    - 3D Vastu Compass Ring in Sacred Brass/Gold (#E5A93C)
-    - Interactive room raycasting (hover highlight + click room inspector HUD)
-    - View Mode Switcher: Dollhouse Cutaway, Full Exterior, Exploded Floors, CAD Wireframe
-    - Floor Level Filter: All Floors, Ground Floor, First Floor
-    - Real-Time Solar Path Slider (East 6 AM sunrise to West 6 PM sunset) with dynamic shadows
-    - Optional Blender .glb model loader toggle
+    - Real-time zero-flicker 2D-to-3D interaction inside a single unified component
+    - Crisp 2D CAD SVG blueprint with walls, doors, windows, room dimensions, Vastu zones
+    - Interactive room hovering and clicking with smooth 0.7s camera fly-to animation
+    - Style-driven 3D materials (Neo-Vedic, Minimalist, Contemporary Indian, Japandi)
+    - Enriched procedural furniture (rugs, TV panels, pendants, kitchen counters, beds, wardrobes, mandir)
+    - Floating Room Interior & Vastu Card with materials, lighting, furniture, and 'Reset View' button
+    - Dynamic solar path slider with soft shadow casting
     """
     fp_dict = json.loads(floor_plan.model_dump_json())
+
+    # Ensure interior plan exists
+    if interior_plan is None:
+        style_name = getattr(floor_plan.plot, "interior_style", DEFAULT_STYLE)
+        interior_plan = generate_interior_plan(floor_plan, style_name=style_name)
+
+    interior_dict = json.loads(interior_plan.model_dump_json())
 
     # Build room lookup map for Vastu audit items
     vastu_map = {}
@@ -61,876 +70,1525 @@ def render_interactive_3d_viewer(
             glb_b64 = ""
 
     fp_json_str = json.dumps(fp_dict)
+    interior_json_str = json.dumps(interior_dict)
     vastu_json_str = json.dumps(vastu_map)
 
-    html_content = f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Vastu Architect AI - 3D Studio</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-        
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vastu Architect AI - Synchronized 2D/3D Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
-        <style>
-            * {{
-                box-sizing: border-box;
-                margin: 0;
-                padding: 0;
-                user-select: none;
-            }}
+    <style>
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }}
 
-            body, html {{
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-                background-color: #090B0E;
-                font-family: 'Plus Jakarta Sans', sans-serif;
-                color: #F4F2ED;
-            }}
+        body, html {{
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090B0E;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #F4F2ED;
+        }}
 
-            #canvas-container {{
-                width: 100%;
-                height: 100%;
-                position: relative;
-            }}
+        #stage-wrapper {{
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: #090B0E;
+            border: 1px solid rgba(244, 242, 237, 0.12);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+        }}
 
-            /* Floating Glassmorphic HUD Header Controls */
-            .hud-top {{
-                position: absolute;
-                top: 14px;
-                left: 14px;
-                right: 14px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                pointer-events: none;
-                z-index: 10;
-            }}
+        /* LEFT PANEL: Interactive 2D CAD Blueprint */
+        #panel-2d {{
+            width: 38%;
+            min-width: 320px;
+            max-width: 480px;
+            height: 100%;
+            background: rgba(9, 11, 14, 0.96);
+            border-right: 1px solid rgba(244, 242, 237, 0.12);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 5;
+            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
 
-            .hud-group {{
-                display: flex;
-                gap: 6px;
-                background: rgba(9, 11, 14, 0.85);
-                border: 1px solid rgba(244, 242, 237, 0.12);
-                border-radius: 10px;
-                padding: 4px;
-                backdrop-filter: blur(16px);
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-                pointer-events: auto;
-            }}
+        .cad-header {{
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(244, 242, 237, 0.08);
+            background: rgba(244, 242, 237, 0.02);
+        }}
 
-            .hud-btn {{
-                background: transparent;
-                border: none;
-                color: #8E95A2;
-                font-family: 'Plus Jakarta Sans', sans-serif;
-                font-size: 0.76rem;
-                font-weight: 600;
-                padding: 6px 12px;
-                border-radius: 6px;
-                cursor: pointer;
-                transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-            }}
+        .cad-title-wrap {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
 
-            .hud-btn:hover {{
-                color: #F4F2ED;
-                background: rgba(244, 242, 237, 0.08);
-            }}
+        .cad-title {{
+            font-family: 'Syne', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #F4F2ED;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }}
 
-            .hud-btn.active {{
-                background: #D96B27;
-                color: #F4F2ED;
-                box-shadow: 0 2px 10px rgba(217, 107, 39, 0.45);
-            }}
+        .cad-badge {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.62rem;
+            font-weight: 600;
+            background: rgba(229, 169, 60, 0.15);
+            color: #E5A93C;
+            border: 1px solid rgba(229, 169, 60, 0.3);
+            border-radius: 4px;
+            padding: 2px 6px;
+        }}
 
-            .hud-btn.accent.active {{
-                background: #E5A93C;
-                color: #090B0E;
-                font-weight: 700;
-            }}
+        .cad-floor-tabs {{
+            display: flex;
+            gap: 4px;
+            background: rgba(9, 11, 14, 0.8);
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid rgba(244, 242, 237, 0.1);
+        }}
 
-            /* Floating HUD Bottom Toolbar */
-            .hud-bottom {{
-                position: absolute;
-                bottom: 14px;
-                left: 14px;
-                right: 14px;
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-end;
-                pointer-events: none;
-                z-index: 10;
-            }}
+        .cad-floor-btn {{
+            background: transparent;
+            border: none;
+            color: #8E95A2;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
 
-            .solar-slider-card {{
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                background: rgba(9, 11, 14, 0.85);
-                border: 1px solid rgba(244, 242, 237, 0.12);
-                border-radius: 10px;
-                padding: 8px 14px;
-                backdrop-filter: blur(16px);
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-                pointer-events: auto;
-            }}
+        .cad-floor-btn:hover {{
+            color: #F4F2ED;
+            background: rgba(244, 242, 237, 0.06);
+        }}
 
-            .solar-label {{
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 0.72rem;
-                font-weight: 600;
-                color: #E5A93C;
-                display: flex;
-                align-items: center;
-                gap: 6px;
-            }}
+        .cad-floor-btn.active {{
+            background: #D96B27;
+            color: #F4F2ED;
+            box-shadow: 0 1px 6px rgba(217, 107, 39, 0.5);
+        }}
 
-            input[type=range] {{
-                -webkit-appearance: none;
-                width: 140px;
-                background: rgba(244, 242, 237, 0.15);
-                height: 4px;
-                border-radius: 2px;
-                outline: none;
-            }}
+        #svg-container {{
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            position: relative;
+            overflow: hidden;
+            background: 
+                radial-gradient(circle at 1px 1px, rgba(244, 242, 237, 0.04) 1px, transparent 0);
+            background-size: 16px 16px;
+        }}
 
-            input[type=range]::-webkit-slider-thumb {{
-                -webkit-appearance: none;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #E5A93C;
-                cursor: pointer;
-                box-shadow: 0 0 10px #E5A93C;
-            }}
+        svg {{
+            width: 100%;
+            height: 100%;
+            max-height: 100%;
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+        }}
 
-            /* Floating Room Inspector Card */
-            #room-inspector {{
-                display: none;
-                width: 260px;
-                background: rgba(9, 11, 14, 0.92);
-                border: 1px solid rgba(229, 169, 60, 0.4);
-                border-radius: 12px;
-                padding: 14px 16px;
-                backdrop-filter: blur(20px);
-                box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(229, 169, 60, 0.2);
-                pointer-events: auto;
-                transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-            }}
+        /* 2D SVG Room Polygons */
+        .svg-room-polygon {{
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
 
-            .inspector-title {{
-                font-family: 'Syne', sans-serif;
-                font-size: 0.95rem;
-                font-weight: 800;
-                color: #F4F2ED;
-                margin-bottom: 4px;
-            }}
+        .svg-room-polygon:hover {{
+            stroke: #D96B27 !important;
+            stroke-width: 2.2px !important;
+            filter: drop-shadow(0 0 8px rgba(217, 107, 39, 0.7));
+        }}
 
-            .inspector-tag {{
-                display: inline-block;
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 0.65rem;
-                font-weight: 600;
-                padding: 2px 6px;
-                border-radius: 4px;
-                background: rgba(229, 169, 60, 0.15);
-                color: #E5A93C;
-                border: 1px solid rgba(229, 169, 60, 0.3);
-                margin-bottom: 8px;
-            }}
+        .svg-room-polygon.selected {{
+            stroke: #E5A93C !important;
+            stroke-width: 3.0px !important;
+            filter: drop-shadow(0 0 12px rgba(229, 169, 60, 0.9));
+        }}
 
-            .inspector-grid {{
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 6px;
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 0.72rem;
-                color: #8E95A2;
-                margin-bottom: 8px;
-                padding-bottom: 8px;
-                border-bottom: 1px solid rgba(244, 242, 237, 0.08);
-            }}
+        .svg-room-text {{
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            fill: #F4F2ED;
+            pointer-events: none;
+            text-anchor: middle;
+            letter-spacing: 0.02em;
+        }}
 
-            .inspector-val {{
-                color: #F4F2ED;
-                font-weight: 600;
-            }}
+        .svg-room-dim {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 8px;
+            font-weight: 500;
+            fill: #8E95A2;
+            pointer-events: none;
+            text-anchor: middle;
+        }}
 
-            .inspector-remedy {{
-                font-family: 'Plus Jakarta Sans', sans-serif;
-                font-size: 0.70rem;
-                color: #8E95A2;
-                line-height: 1.35;
-            }}
+        .svg-room-vastu {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5px;
+            font-weight: 600;
+            fill: #E5A93C;
+            pointer-events: none;
+            text-anchor: middle;
+        }}
 
-            /* Quick Instructions Badge */
-            .hint-badge {{
-                position: absolute;
-                top: 58px;
-                left: 14px;
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 0.68rem;
-                color: rgba(142, 149, 162, 0.8);
-                pointer-events: none;
-                background: rgba(9, 11, 14, 0.6);
-                padding: 3px 8px;
-                border-radius: 4px;
-                border: 1px solid rgba(244, 242, 237, 0.05);
-            }}
-        </style>
-    </head>
-    <body>
+        .cad-footer {{
+            padding: 8px 14px;
+            border-top: 1px solid rgba(244, 242, 237, 0.08);
+            background: rgba(9, 11, 14, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }}
+
+        .cad-tip {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.64rem;
+            color: #8E95A2;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }}
+
+        .cad-tip span {{
+            color: #E5A93C;
+        }}
+
+        /* RIGHT PANEL: Three.js 3D Viewport */
+        #canvas-container {{
+            flex: 1;
+            height: 100%;
+            position: relative;
+            background: radial-gradient(circle at 60% 40%, #151921 0%, #090B0E 80%);
+            overflow: hidden;
+        }}
+
+        /* Floating Glassmorphic HUD Header Controls */
+        .hud-top {{
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+        }}
+
+        .hud-group {{
+            display: flex;
+            gap: 6px;
+            background: rgba(9, 11, 14, 0.88);
+            border: 1px solid rgba(244, 242, 237, 0.12);
+            border-radius: 10px;
+            padding: 4px;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            pointer-events: auto;
+        }}
+
+        .hud-btn {{
+            background: transparent;
+            border: none;
+            color: #8E95A2;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 6px 11px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
+
+        .hud-btn:hover {{
+            color: #F4F2ED;
+            background: rgba(244, 242, 237, 0.08);
+        }}
+
+        .hud-btn.active {{
+            background: #D96B27;
+            color: #F4F2ED;
+            box-shadow: 0 2px 10px rgba(217, 107, 39, 0.45);
+        }}
+
+        /* HUD Bottom Bar: Sun Slider & Reset Camera */
+        .hud-bottom {{
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 10;
+        }}
+
+        .solar-slider-wrap {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            color: #8E95A2;
+        }}
+
+        input[type=range] {{
+            -webkit-appearance: none;
+            width: 120px;
+            background: rgba(244, 242, 237, 0.15);
+            height: 4px;
+            border-radius: 2px;
+            outline: none;
+        }}
+
+        input[type=range]::-webkit-slider-thumb {{
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #E5A93C;
+            cursor: pointer;
+            box-shadow: 0 0 10px #E5A93C;
+        }}
+
+        /* FLOATING ROOM INTERIOR & VASTU CARD */
+        #room-interior-card {{
+            display: none;
+            position: absolute;
+            top: 60px;
+            right: 14px;
+            width: 320px;
+            background: rgba(9, 11, 14, 0.94);
+            border: 1px solid rgba(229, 169, 60, 0.4);
+            border-radius: 12px;
+            padding: 14px 16px;
+            backdrop-filter: blur(24px);
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85), 0 0 24px rgba(229, 169, 60, 0.2);
+            pointer-events: auto;
+            z-index: 20;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            max-height: calc(100% - 130px);
+            overflow-y: auto;
+        }}
+
+        .card-top {{
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }}
+
+        .card-title {{
+            font-family: 'Syne', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #F4F2ED;
+        }}
+
+        .card-close-btn {{
+            background: transparent;
+            border: none;
+            color: #8E95A2;
+            cursor: pointer;
+            font-size: 1rem;
+            line-height: 1;
+            padding: 2px;
+        }}
+
+        .card-close-btn:hover {{
+            color: #F4F2ED;
+        }}
+
+        .card-vastu-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: rgba(229, 169, 60, 0.15);
+            color: #E5A93C;
+            border: 1px solid rgba(229, 169, 60, 0.3);
+            margin-bottom: 10px;
+        }}
+
+        .card-style-pill {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: #D96B27;
+            background: rgba(217, 107, 39, 0.12);
+            border: 1px solid rgba(217, 107, 39, 0.3);
+            border-radius: 4px;
+            padding: 2px 6px;
+            margin-bottom: 10px;
+            display: inline-block;
+        }}
+
+        .card-section {{
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(244, 242, 237, 0.08);
+        }}
+
+        .card-section-label {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #8E95A2;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }}
+
+        .card-swatch-row {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.75rem;
+            color: #F4F2ED;
+        }}
+
+        .card-swatch {{
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            border: 1px solid rgba(244, 242, 237, 0.2);
+            flex-shrink: 0;
+        }}
+
+        .card-furn-list {{
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }}
+
+        .card-furn-item {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            color: #F4F2ED;
+            background: rgba(244, 242, 237, 0.04);
+            padding: 3px 6px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }}
+
+        .card-furn-dim {{
+            color: #8E95A2;
+        }}
+
+        .card-cost-row {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+            margin-bottom: 12px;
+            font-family: 'JetBrains Mono', monospace;
+        }}
+
+        .card-cost-val {{
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #E5A93C;
+        }}
+
+        .card-reset-btn {{
+            width: 100%;
+            background: #D96B27;
+            border: none;
+            color: #F4F2ED;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(217, 107, 39, 0.4);
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
+
+        .card-reset-btn:hover {{
+            background: #E5A93C;
+            color: #090B0E;
+            box-shadow: 0 4px 18px rgba(229, 169, 60, 0.5);
+        }}
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {{
+            width: 4px;
+        }}
+        ::-webkit-scrollbar-track {{
+            background: transparent;
+        }}
+        ::-webkit-scrollbar-thumb {{
+            background: rgba(244, 242, 237, 0.15);
+            border-radius: 2px;
+        }}
+    </style>
+</head>
+<body>
+    <div id="stage-wrapper">
+        <!-- LEFT: Interactive 2D CAD Blueprint -->
+        <div id="panel-2d">
+            <div class="cad-header">
+                <div class="cad-title-wrap">
+                    <span class="cad-title">📐 CAD Floorplan</span>
+                    <span class="cad-badge" id="cad-style-badge">Neo-Vedic</span>
+                </div>
+                <div class="cad-floor-tabs" id="cad-floor-tabs">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <div id="svg-container">
+                <svg id="cad-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+                    <!-- Dynamic architectural SVG contents -->
+                </svg>
+            </div>
+
+            <div class="cad-footer">
+                <div class="cad-tip">
+                    <span>💡</span> Click room to fly 3D camera
+                </div>
+                <div style="font-family:'JetBrains Mono', monospace; font-size: 0.65rem; color: #E5A93C;">
+                    N ↑ 0°
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Interactive 3D WebGL Viewport -->
         <div id="canvas-container">
             <!-- HUD Top Controls -->
             <div class="hud-top">
                 <div class="hud-group" id="view-mode-group">
                     <button class="hud-btn active" data-mode="cutaway">Dollhouse Cutaway</button>
                     <button class="hud-btn" data-mode="exterior">Full Exterior</button>
-                    <button class="hud-btn" data-mode="exploded">Exploded Floors</button>
-                    <button class="hud-btn" data-mode="wireframe">CAD Wireframe</button>
+                    <button class="hud-btn" data-mode="exploded">Exploded</button>
+                    <button class="hud-btn" data-mode="wireframe">Wireframe</button>
                 </div>
 
-                <div class="hud-group" id="floor-filter-group">
-                    <button class="hud-btn active" data-floor="all">All Floors</button>
-                    <button class="hud-btn" data-floor="1">Ground</button>
-                    <button class="hud-btn" data-floor="2" id="btn-floor-2" style="display:none;">First Floor</button>
-                    <button class="hud-btn" data-floor="3" id="btn-floor-3" style="display:none;">Second Floor</button>
-                </div>
-
-                <div class="hud-group" id="model-source-group" style="display:none;">
-                    <button class="hud-btn active accent" id="btn-src-cad">Procedural CAD</button>
-                    <button class="hud-btn" id="btn-src-glb">Blender Raytraced GLB</button>
+                <div class="hud-group" id="model-source-group" style="display: {'flex' if glb_b64 else 'none'};">
+                    <button class="hud-btn active" data-src="cad">Procedural 3D</button>
+                    <button class="hud-btn" data-src="glb">Blender GLB</button>
                 </div>
             </div>
-
-            <div class="hint-badge">Left-click: Orbit • Right-click: Pan • Scroll: Zoom • Click Room: Inspect</div>
 
             <!-- HUD Bottom Controls -->
             <div class="hud-bottom">
-                <div class="solar-slider-card">
-                    <span class="solar-label">
-                        <span>☀️</span> SOLAR PATH: <span id="solar-time-val" style="color:#F4F2ED;">12:00 PM</span>
-                    </span>
-                    <input type="range" id="solar-slider" min="6" max="18" step="0.5" value="12">
+                <div class="hud-group solar-slider-wrap">
+                    <span>☀️ Sun Path:</span>
+                    <input type="range" id="solar-slider" min="6" max="18" step="0.25" value="11">
+                    <span id="solar-time-label" style="min-width: 45px;">11:00 AM</span>
                 </div>
 
-                <!-- Floating Room Inspector Card -->
-                <div id="room-inspector">
-                    <div class="inspector-title" id="insp-name">Living Room</div>
-                    <div class="inspector-tag" id="insp-zone">North-East (Ishanya)</div>
-                    <div class="inspector-grid">
-                        <div>Level: <span class="inspector-val" id="insp-level">Floor 1</span></div>
-                        <div>Score: <span class="inspector-val" id="insp-score">100/100</span></div>
-                        <div>Dim: <span class="inspector-val" id="insp-dim">15.0 × 18.0 ft</span></div>
-                        <div>Area: <span class="inspector-val" id="insp-area">270 sq.ft</span></div>
-                    </div>
-                    <div class="inspector-remedy" id="insp-remedy">Naturally optimal Vedic alignment for morning solar energy flow.</div>
-                </div>
-
-                <div class="hud-group" id="cam-presets-group">
-                    <button class="hud-btn" data-cam="iso">Isometric 3D</button>
-                    <button class="hud-btn" data-cam="top">Top Plan</button>
-                    <button class="hud-btn" data-cam="front">Front Street</button>
-                    <button class="hud-btn" data-cam="reset">Reset</button>
+                <div class="hud-group">
+                    <button class="hud-btn" id="btn-reset-view">↺ Reset 3D View</button>
                 </div>
             </div>
+
+            <!-- FLOATING ROOM INTERIOR & VASTU CARD -->
+            <div id="room-interior-card">
+                <div class="card-top">
+                    <div class="card-title" id="card-room-name">Master Bedroom</div>
+                    <button class="card-close-btn" id="card-close-btn">&times;</button>
+                </div>
+                <div class="card-vastu-badge" id="card-vastu-badge">
+                    <span>🧭</span> Nairutya (Earth) • 95/100
+                </div>
+                <div class="card-style-pill" id="card-style-pill">
+                    🎨 Neo-Vedic Teak & Brass
+                </div>
+
+                <div class="card-section">
+                    <div class="card-section-label">Wall & Ceiling Finish</div>
+                    <div class="card-swatch-row">
+                        <div class="card-swatch" id="card-wall-swatch" style="background: #FAF8F5;"></div>
+                        <span id="card-wall-text">Warm Lime-wash</span>
+                    </div>
+                </div>
+
+                <div class="card-section">
+                    <div class="card-section-label">Flooring Material</div>
+                    <div class="card-swatch-row">
+                        <div class="card-swatch" id="card-floor-swatch" style="background: #E8DFD1;"></div>
+                        <span id="card-floor-text">Italian Travertine Porcelain</span>
+                    </div>
+                </div>
+
+                <div class="card-section">
+                    <div class="card-section-label">Lighting Plan</div>
+                    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:0.72rem; color:#8E95A2; line-height:1.4;" id="card-lighting-text">
+                        3000K warm diffused cove LED & brass reading sconces
+                    </div>
+                </div>
+
+                <div class="card-section">
+                    <div class="card-section-label">Furniture Checklist</div>
+                    <ul class="card-furn-list" id="card-furn-list">
+                        <!-- Populated dynamically -->
+                    </ul>
+                </div>
+
+                <div class="card-cost-row">
+                    <span style="font-size: 0.72rem; color: #8E95A2;">Est. Interior Budget</span>
+                    <span class="card-cost-val" id="card-cost-val">₹ 2.85 Lakhs</span>
+                </div>
+
+                <button class="card-reset-btn" id="card-reset-cam-btn">↺ Reset to Full House View</button>
+            </div>
         </div>
+    </div>
 
-        <script>
-            // 1. Data Injection from Python
-            const fpData = {fp_json_str};
-            const vastuAudit = {vastu_json_str};
-            const glbBase64 = "{glb_b64}";
+    <script>
+        // DATA INJECTION
+        const floorplan = {fp_json_str};
+        const interiorData = {interior_json_str};
+        const vastuData = {vastu_json_str};
+        const glbBase64 = "{glb_b64}";
 
-            // 2. Scene, Camera, Renderer Setup
-            const container = document.getElementById('canvas-container');
-            const scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x090B0E);
+        const numFloors = floorplan.num_floors || (floorplan.plot ? floorplan.plot.floors : 1) || 1;
+        let currentFloor = 1;
+        let selectedRoomId = null;
 
-            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-            const renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: false, powerPreference: "high-performance" }});
-            renderer.setSize(container.clientWidth, container.clientHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            container.appendChild(renderer.domElement);
+        // Styling Theme Tokens
+        const themeMaterials = interiorData.theme_materials || {{}};
+        const styleName = interiorData.style_name || "Neo-Vedic Teak & Brass";
 
-            const controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.05;
-            controls.maxPolarAngle = Math.PI / 2 - 0.04; // Don't flip below ground plane
+        // Update badges
+        const styleBadge = document.getElementById('cad-style-badge');
+        if (styleBadge) styleBadge.innerText = styleName.split(' ')[0] || "Design";
 
-            // 3. Lighting (Three-Point Sun + Ambient + Ground Fill)
-            const ambientLight = new THREE.AmbientLight(0xF4F2ED, 0.45);
-            scene.add(ambientLight);
-
-            const sunLight = new THREE.DirectionalLight(0xFFF6E5, 1.4);
-            sunLight.castShadow = true;
-            sunLight.shadow.mapSize.width = 2048;
-            sunLight.shadow.mapSize.height = 2048;
-            sunLight.shadow.camera.near = 0.5;
-            sunLight.shadow.camera.far = 150;
-            const shadowDist = 35;
-            sunLight.shadow.camera.left = -shadowDist;
-            sunLight.shadow.camera.right = shadowDist;
-            sunLight.shadow.camera.top = shadowDist;
-            sunLight.shadow.camera.bottom = -shadowDist;
-            sunLight.shadow.bias = -0.0005;
-            scene.add(sunLight);
-
-            const fillLight = new THREE.DirectionalLight(0x8E95A2, 0.35);
-            fillLight.position.set(-20, 30, -20);
-            scene.add(fillLight);
-
-            // 4. Color Tokens & Materials
-            const TOKENS = {{
-                almostBlack: 0x090B0E,
-                almostWhite: 0xF4F2ED,
-                secondaryText: 0x8E95A2,
-                primaryTerracotta: 0xD96B27,
-                accentGold: 0xE5A93C,
-                wallColor: 0xF4F2ED,
-                floorDark: 0x14171C,
-                furnitureWood: 0xD96B27,
-                furnitureSofa: 0x2A3340,
-                furnitureGranite: 0x111317,
-                metalBrass: 0xE5A93C,
-                glass: 0x2A628F
-            }};
-
-            const matWall = new THREE.MeshStandardMaterial({{ color: TOKENS.wallColor, roughness: 0.85, metalness: 0.02 }});
-            const matWire = new THREE.MeshBasicMaterial({{ color: TOKENS.primaryTerracotta, wireframe: true }});
-            const matPlinth = new THREE.MeshStandardMaterial({{ color: 0x12151B, roughness: 0.9 }});
-            const matFloor = new THREE.MeshStandardMaterial({{ color: TOKENS.floorDark, roughness: 0.4, metalness: 0.05 }});
-            const matDoorWood = new THREE.MeshStandardMaterial({{ color: TOKENS.furnitureWood, roughness: 0.4 }});
-            const matGlass = new THREE.MeshPhysicalMaterial({{ color: TOKENS.glass, transparent: true, opacity: 0.35, roughness: 0.1, transmission: 0.85 }});
-            const matGold = new THREE.MeshStandardMaterial({{ color: TOKENS.accentGold, roughness: 0.25, metalness: 0.85, emissive: 0x332200 }});
-            const matSofa = new THREE.MeshStandardMaterial({{ color: TOKENS.furnitureSofa, roughness: 0.9 }});
-            const matGranite = new THREE.MeshStandardMaterial({{ color: TOKENS.furnitureGranite, roughness: 0.15 }});
-
-            // Master procedural scene graph groups
-            const cadGroup = new THREE.Group();
-            scene.add(cadGroup);
-            const glbGroup = new THREE.Group();
-            scene.add(glbGroup);
-
-            const floorGroups = {{}};
-            const roofObjects = [];
-            const wireframeObjects = [];
-            const roomFloorMeshes = [];
-            const furnitureObjects = [];
-
-            // 5. Build Procedural Architecture
-            const rooms = fpData.rooms || [];
-            const doors = fpData.doors || [];
-            const windows = fpData.windows || [];
-            const numFloors = fpData.num_floors || 1;
-            const floorHeight = 3.05; // 10 ft ceiling
-            const wallThickness = 0.23;
-
-            // Compute overall bounds
-            let minX = 1e9, minZ = 1e9, maxX = -1e9, maxZ = -1e9;
-            rooms.forEach(r => {{
-                const rx = parseFloat(r.x || 0);
-                const rz = parseFloat(r.y || 0);
-                const rw = parseFloat(r.width || 3);
-                const rl = parseFloat(r.length || 3);
-                minX = Math.min(minX, rx);
-                minZ = Math.min(minZ, rz);
-                maxX = Math.max(maxX, rx + rw);
-                maxZ = Math.max(maxZ, rz + rl);
-            }});
-
-            const houseW = maxX - minX;
-            const houseL = maxZ - minZ;
-            const cx = (minX + maxX) / 2.0;
-            const cz = (minZ + maxZ) / 2.0;
-            const totalHeight = numFloors * floorHeight;
-
-            // Plinth Foundation Slab
-            const plinthGeo = new THREE.BoxGeometry(houseW + 1.2, 0.4, houseL + 1.2);
-            const plinthMesh = new THREE.Mesh(plinthGeo, matPlinth);
-            plinthMesh.position.set(cx, -0.2, cz);
-            plinthMesh.receiveShadow = true;
-            cadGroup.add(plinthMesh);
-
-            // 3D Vastu Compass Ring
-            const ringRadius = Math.max(houseW, houseL) * 0.95 + 1.0;
-            const ringGeo = new THREE.RingGeometry(ringRadius - 0.15, ringRadius, 64);
-            const ringMat = new THREE.MeshBasicMaterial({{ color: TOKENS.accentGold, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }});
-            const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-            ringMesh.rotation.x = -Math.PI / 2;
-            ringMesh.position.set(cx, -0.38, cz);
-            cadGroup.add(ringMesh);
-
-            // Ground grid helper
-            const gridHelper = new THREE.GridHelper(Math.max(houseW, houseL) * 3, 30, 0xD96B27, 0x1A1F28);
-            gridHelper.position.set(cx, -0.40, cz);
-            cadGroup.add(gridHelper);
-
-            // Helper to build room furniture
-            function addProceduralFurniture(rm, f, zBase, roomGroup) {{
-                const rx = parseFloat(rm.x || 0);
-                const rz = parseFloat(rm.y || 0);
-                const rw = parseFloat(rm.width || 3);
-                const rl = parseFloat(rm.length || 3);
-                const rcx = rx + rw / 2;
-                const rcz = rz + rl / 2;
-                const rname = (rm.name || "").toLowerCase();
-                const rtype = (rm.room_type || "").toLowerCase();
-
-                const furnGroup = new THREE.Group();
-
-                if (rname.includes("living") || rtype.includes("living") || rname.includes("lounge")) {{
-                    // L-Sofa
-                    const sW = Math.min(2.2, rw * 0.6);
-                    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(sW, 0.42, 0.85), matSofa);
-                    sofaBase.position.set(rx + sW / 2 + 0.3, zBase + 0.21, rz + 0.6);
-                    sofaBase.castShadow = true;
-                    furnGroup.add(sofaBase);
-
-                    const chaise = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 1.2), matSofa);
-                    chaise.position.set(rx + 0.3 + 0.425, zBase + 0.21, rz + 0.6 + 0.8);
-                    chaise.castShadow = true;
-                    furnGroup.add(chaise);
-
-                    // Coffee Table
-                    const ct = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.38, 0.55), matDoorWood);
-                    ct.position.set(rx + sW / 2 + 0.3, zBase + 0.19, rz + 1.4);
-                    ct.castShadow = true;
-                    furnGroup.add(ct);
-
-                    // TV Console
-                    const tvC = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.0, rw * 0.55), 0.48, 0.38), matGranite);
-                    tvC.position.set(rcx, zBase + 0.24, rz + rl - 0.3);
-                    furnGroup.add(tvC);
-                }} else if (rname.includes("bed") || rtype.includes("bed")) {{
-                    // Queen/King Bed
-                    const isMaster = rname.includes("master");
-                    const bW = isMaster ? 1.85 : 1.6;
-                    const bL = 2.05;
-                    const bedBase = new THREE.Mesh(new THREE.BoxGeometry(bW, 0.48, bL), matDoorWood);
-                    bedBase.position.set(rcx, zBase + 0.24, rz + bL / 2 + 0.2);
-                    bedBase.castShadow = true;
-                    furnGroup.add(bedBase);
-
-                    const headboard = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.2, 1.1, 0.12), matDoorWood);
-                    headboard.position.set(rcx, zBase + 0.55, rz + 0.15);
-                    furnGroup.add(headboard);
-
-                    // Two side tables
-                    const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.38), matDoorWood);
-                    st1.position.set(rcx - bW / 2 - 0.26, zBase + 0.22, rz + 0.35);
-                    furnGroup.add(st1);
-                    const st2 = st1.clone();
-                    st2.position.set(rcx + bW / 2 + 0.26, zBase + 0.22, rz + 0.35);
-                    furnGroup.add(st2);
-
-                    // Wardrobe
-                    const wMesh = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.3, Math.min(2.0, rl * 0.5)), matDoorWood);
-                    wMesh.position.set(rx + rw - 0.35, zBase + 1.15, rcz);
-                    furnGroup.add(wMesh);
-                }} else if (rname.includes("kitchen") || rtype.includes("kitchen")) {{
-                    // Granite Counter
-                    const cL = Math.min(rw - 0.3, 2.8);
-                    const counter = new THREE.Mesh(new THREE.BoxGeometry(cL, 0.86, 0.6), matGranite);
-                    counter.position.set(rx + cL / 2 + 0.15, zBase + 0.43, rz + 0.35);
-                    counter.castShadow = true;
-                    furnGroup.add(counter);
-
-                    // Cooktop
-                    const cooktop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.45), matWall);
-                    cooktop.position.set(rx + cL / 2 + 0.4, zBase + 0.88, rz + 0.35);
-                    furnGroup.add(cooktop);
-                }} else if (rname.includes("dining") || rtype.includes("dining")) {{
-                    // Dining Table & Chairs
-                    const dt = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.76, 0.9), matDoorWood);
-                    dt.position.set(rcx, zBase + 0.38, rcz);
-                    dt.castShadow = true;
-                    furnGroup.add(dt);
-                }} else if (rname.includes("bath") || rname.includes("toilet") || rtype.includes("bath")) {{
-                    // Wall-hung WC & Vanity
-                    const wc = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.55), matWall);
-                    wc.position.set(rx + 0.35, zBase + 0.35, rz + rl - 0.35);
-                    furnGroup.add(wc);
-
-                    const vanity = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.82, 0.45), matDoorWood);
-                    vanity.position.set(rx + rw - 0.45, zBase + 0.41, rcz);
-                    furnGroup.add(vanity);
-                }} else if (rname.includes("pooja") || rname.includes("mandir")) {{
-                    // Sacred Mandir Pedestal
-                    const mandir = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.52), matGold);
-                    mandir.position.set(rcx, zBase + 0.55, rz + rl - 0.35);
-                    mandir.castShadow = true;
-                    furnGroup.add(mandir);
-                }}
-
-                roomGroup.add(furnGroup);
-                furnitureObjects.push(furnGroup);
-            }}
-
-            // Iterate Floors
+        // ----------------------------------------------------
+        // 1. SETUP INTERACTIVE 2D CAD SVG BLUEPRINT
+        // ----------------------------------------------------
+        function setupCadFloorTabs() {{
+            const tabsWrap = document.getElementById('cad-floor-tabs');
+            tabsWrap.innerHTML = '';
             for (let f = 1; f <= numFloors; f++) {{
-                const floorGroup = new THREE.Group();
-                floorGroup.name = "Floor_" + f;
-                floorGroup.userData = {{ floor: f, originalY: 0 }};
-                floorGroups[f] = floorGroup;
-                cadGroup.add(floorGroup);
-
-                const zBase = (f - 1) * floorHeight;
-
-                // Intermediate Floor Slab
-                if (f > 1) {{
-                    const slabMesh = new THREE.Mesh(new THREE.BoxGeometry(houseW + 0.2, 0.16, houseL + 0.2), matPlinth);
-                    slabMesh.position.set(cx, zBase - 0.08, cz);
-                    slabMesh.receiveShadow = true;
-                    floorGroup.add(slabMesh);
-                }}
-
-                const fRooms = rooms.filter(r => (parseInt(r.floor || 1) === f));
-
-                fRooms.forEach((rm, idx) => {{
-                    const rx = parseFloat(rm.x || 0);
-                    const rz = parseFloat(rm.y || 0);
-                    const rw = parseFloat(rm.width || 3);
-                    const rl = parseFloat(rm.length || 3);
-                    const rcx = rx + rw / 2;
-                    const rcz = rz + rl / 2;
-                    const rname = rm.name || `Room_${{f}}_${{idx}}`;
-
-                    const vInfo = vastuAudit[rname] || {{
-                        zone: "General",
-                        score: 85,
-                        status: "Optimal",
-                        remedy: "Standard architectural placement."
-                    }};
-
-                    // 1. Interactive Floor Tile
-                    const tileGeo = new THREE.BoxGeometry(rw - 0.05, 0.04, rl - 0.05);
-                    const tileMat = matFloor.clone();
-                    const tileMesh = new THREE.Mesh(tileGeo, tileMat);
-                    tileMesh.position.set(rcx, zBase + 0.02, rcz);
-                    tileMesh.receiveShadow = true;
-                    tileMesh.userData = {{
-                        isRoom: true,
-                        name: rname,
-                        floor: f,
-                        widthFt: (rw * 3.28084).toFixed(1),
-                        lengthFt: (rl * 3.28084).toFixed(1),
-                        areaSqft: (rw * rl * 10.7639).toFixed(0),
-                        zone: vInfo.zone,
-                        score: vInfo.score,
-                        remedy: vInfo.remedy
-                    }};
-                    floorGroup.add(tileMesh);
-                    roomFloorMeshes.push(tileMesh);
-
-                    // 2. Room Perimeter Walls (North, South, East, West walls)
-                    const wallH = floorHeight;
-                    const halfH = zBase + wallH / 2;
-
-                    // North wall
-                    const wN = new THREE.Mesh(new THREE.BoxGeometry(rw, wallH, wallThickness), matWall);
-                    wN.position.set(rcx, halfH, rz + rl - wallThickness / 2);
-                    wN.castShadow = true;
-                    wN.receiveShadow = true;
-                    floorGroup.add(wN);
-
-                    // South wall
-                    const wS = new THREE.Mesh(new THREE.BoxGeometry(rw, wallH, wallThickness), matWall);
-                    wS.position.set(rcx, halfH, rz + wallThickness / 2);
-                    wS.castShadow = true;
-                    wS.receiveShadow = true;
-                    floorGroup.add(wS);
-
-                    // West wall
-                    const wW = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallH, rl - 2 * wallThickness), matWall);
-                    wW.position.set(rx + wallThickness / 2, halfH, rcz);
-                    wW.castShadow = true;
-                    wW.receiveShadow = true;
-                    floorGroup.add(wW);
-
-                    // East wall
-                    const wE = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallH, rl - 2 * wallThickness), matWall);
-                    wE.position.set(rx + rw - wallThickness / 2, halfH, rcz);
-                    wE.castShadow = true;
-                    wE.receiveShadow = true;
-                    floorGroup.add(wE);
-
-                    // Wireframe lines
-                    const wireBox = new THREE.LineSegments(
-                        new THREE.EdgesGeometry(new THREE.BoxGeometry(rw, wallH, rl)),
-                        new THREE.LineBasicMaterial({{ color: TOKENS.primaryTerracotta, linewidth: 1 }})
-                    );
-                    wireBox.position.set(rcx, halfH, rcz);
-                    wireBox.visible = false;
-                    floorGroup.add(wireBox);
-                    wireframeObjects.push(wireBox);
-
-                    // Populate Furniture
-                    addProceduralFurniture(rm, f, zBase, floorGroup);
-                }});
-
-                // Update Floor Selector UI buttons
-                if (f === 2) document.getElementById('btn-floor-2').style.display = 'inline-block';
-                if (f === 3) document.getElementById('btn-floor-3').style.display = 'inline-block';
-            }}
-
-            // Roof Parapet Slab
-            const roofZ = numFloors * floorHeight;
-            const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(houseW + 0.3, 0.16, houseL + 0.3), matPlinth);
-            roofSlab.position.set(cx, roofZ + 0.08, cz);
-            roofSlab.castShadow = true;
-            cadGroup.add(roofSlab);
-            roofObjects.push(roofSlab);
-
-            // Parapet Walls
-            const parapetH = 0.90;
-            const pN = new THREE.Mesh(new THREE.BoxGeometry(houseW + 0.3, parapetH, 0.15), matWall);
-            pN.position.set(cx, roofZ + 0.16 + parapetH / 2, cz + houseL / 2 + 0.075);
-            const pS = pN.clone();
-            pS.position.set(cx, roofZ + 0.16 + parapetH / 2, cz - houseL / 2 - 0.075);
-            const pW = new THREE.Mesh(new THREE.BoxGeometry(0.15, parapetH, houseL + 0.3), matWall);
-            pW.position.set(cx - houseW / 2 - 0.075, roofZ + 0.16 + parapetH / 2, cz);
-            const pE = pW.clone();
-            pE.position.set(cx + houseW / 2 + 0.075, roofZ + 0.16 + parapetH / 2, cz);
-
-            [pN, pS, pW, pE].forEach(p => {{
-                cadGroup.add(p);
-                roofObjects.push(p);
-            }});
-
-            // Optional GLB Loader
-            if (glbBase64 && glbBase64.length > 50) {{
-                document.getElementById('model-source-group').style.display = 'flex';
-                try {{
-                    const binaryStr = atob(glbBase64);
-                    const bytes = new Uint8Array(binaryStr.length);
-                    for (let i = 0; i < binaryStr.length; i++) {{
-                        bytes[i] = binaryStr.charCodeAt(i);
-                    }}
-                    const loader = new THREE.GLTFLoader();
-                    loader.parse(bytes.buffer, '', (gltf) => {{
-                        const model = gltf.scene;
-                        model.traverse(node => {{
-                            if (node.isMesh) {{
-                                node.castShadow = true;
-                                node.receiveShadow = true;
-                            }}
-                        }});
-                        glbGroup.add(model);
-                        glbGroup.visible = false; // CAD default
-                    }});
-                }} catch (e) {{
-                    console.warn("Could not parse inline GLB model:", e);
-                }}
-            }}
-
-            // 6. Camera Position & Controls Presets
-            const maxDim = Math.max(houseW, houseL, totalHeight);
-            function setCameraPreset(mode) {{
-                const dur = 0.5;
-                if (mode === 'iso') {{
-                    camera.position.set(cx + maxDim * 1.35, totalHeight + maxDim * 1.05, cz + maxDim * 1.45);
-                    controls.target.set(cx, totalHeight * 0.35, cz);
-                }} else if (mode === 'top') {{
-                    camera.position.set(cx, totalHeight + maxDim * 2.2, cz + 0.01);
-                    controls.target.set(cx, 0, cz);
-                }} else if (mode === 'front') {{
-                    camera.position.set(cx, totalHeight * 0.45, cz + maxDim * 1.85);
-                    controls.target.set(cx, totalHeight * 0.45, cz);
-                }} else {{ // reset
-                    camera.position.set(cx + maxDim * 1.15, totalHeight + maxDim * 0.95, cz + maxDim * 1.25);
-                    controls.target.set(cx, totalHeight * 0.35, cz);
-                }}
-                controls.update();
-            }}
-            setCameraPreset('iso');
-
-            // 7. View Mode Handler
-            let currentMode = 'cutaway';
-            function applyViewMode(mode) {{
-                currentMode = mode;
-                document.querySelectorAll('#view-mode-group .hud-btn').forEach(b => {{
-                    b.classList.toggle('active', b.dataset.mode === mode);
-                }});
-
-                if (mode === 'cutaway') {{
-                    roofObjects.forEach(o => o.visible = false);
-                    wireframeObjects.forEach(o => o.visible = false);
-                    cadGroup.traverse(n => {{ if (n.isMesh && n.material === matWall) n.visible = true; }});
-                    Object.values(floorGroups).forEach(g => g.position.y = 0);
-                }} else if (mode === 'exterior') {{
-                    roofObjects.forEach(o => o.visible = true);
-                    wireframeObjects.forEach(o => o.visible = false);
-                    cadGroup.traverse(n => {{ if (n.isMesh && n.material === matWall) n.visible = true; }});
-                    Object.values(floorGroups).forEach(g => g.position.y = 0);
-                }} else if (mode === 'exploded') {{
-                    roofObjects.forEach(o => o.visible = false);
-                    wireframeObjects.forEach(o => o.visible = false);
-                    cadGroup.traverse(n => {{ if (n.isMesh && n.material === matWall) n.visible = true; }});
-                    // Animate/shift upper floors upward
-                    Object.entries(floorGroups).forEach(([fStr, g]) => {{
-                        const f = parseInt(fStr);
-                        g.position.y = (f - 1) * 3.8; // +12.5 ft exploded separation
-                    }});
-                }} else if (mode === 'wireframe') {{
-                    roofObjects.forEach(o => o.visible = false);
-                    wireframeObjects.forEach(o => o.visible = true);
-                    Object.values(floorGroups).forEach(g => g.position.y = 0);
-                }}
-            }}
-            applyViewMode('cutaway'); // Default to dollhouse cutaway
-
-            // Event Listeners for View Mode Buttons
-            document.querySelectorAll('#view-mode-group .hud-btn').forEach(btn => {{
-                btn.addEventListener('click', () => applyViewMode(btn.dataset.mode));
-            }});
-
-            // Floor Filter Handler
-            document.querySelectorAll('#floor-filter-group .hud-btn').forEach(btn => {{
+                const btn = document.createElement('button');
+                btn.className = 'cad-floor-btn' + (f === currentFloor ? ' active' : '');
+                btn.innerText = numFloors === 1 ? 'Plan' : (f === 1 ? 'GF' : (f === 2 ? 'F1' : 'F' + f));
                 btn.addEventListener('click', () => {{
-                    document.querySelectorAll('#floor-filter-group .hud-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    const targetFloor = btn.dataset.floor;
-                    Object.entries(floorGroups).forEach(([fStr, g]) => {{
-                        if (targetFloor === 'all' || targetFloor === fStr) {{
-                            g.visible = true;
-                        }} else {{
-                            g.visible = false;
-                        }}
-                    }});
+                    switchFloor(f);
                 }});
-            }});
-
-            // Model Source Handler (Procedural vs Blender GLB)
-            document.getElementById('btn-src-cad').addEventListener('click', function() {{
-                this.classList.add('active');
-                document.getElementById('btn-src-glb').classList.remove('active');
-                cadGroup.visible = true;
-                glbGroup.visible = false;
-            }});
-
-            document.getElementById('btn-src-glb').addEventListener('click', function() {{
-                this.classList.add('active');
-                document.getElementById('btn-src-cad').classList.remove('active');
-                cadGroup.visible = false;
-                glbGroup.visible = true;
-            }});
-
-            // Camera Preset Buttons
-            document.querySelectorAll('#cam-presets-group .hud-btn').forEach(btn => {{
-                btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
-            }});
-
-            // Solar Path Slider
-            const solarSlider = document.getElementById('solar-slider');
-            const solarTimeVal = document.getElementById('solar-time-val');
-            function updateSolarPosition(val) {{
-                const hours = parseFloat(val);
-                const hInt = Math.floor(hours);
-                const mInt = Math.floor((hours - hInt) * 60);
-                const period = hInt >= 12 ? 'PM' : 'AM';
-                const dispHour = hInt > 12 ? hInt - 12 : (hInt === 0 ? 12 : hInt);
-                solarTimeVal.innerText = `${{dispHour}}:${{mInt < 10 ? '0' : ''}}${{mInt}} ${{period}}`;
-
-                // Calculate sun angle from East (6 AM) to South (12 PM) to West (6 PM)
-                // Angle: 6 AM = 0 rad, 12 PM = PI/2, 6 PM = PI
-                const tNorm = (hours - 6) / 12.0; // 0.0 to 1.0
-                const azimuth = tNorm * Math.PI; // East -> South -> West
-                const sunDist = Math.max(houseW, houseL) * 2.2;
-                const sunH = Math.sin(azimuth) * (maxDim * 1.6) + 4.0;
-                const sunX = cx + Math.cos(azimuth) * sunDist;
-                const sunZ = cz + Math.sin(azimuth) * sunDist * 0.8;
-
-                sunLight.position.set(sunX, sunH, sunZ);
-                // Adjust warmth: golden at sunrise/sunset, bright white at noon
-                const warmth = 1.0 - Math.sin(azimuth) * 0.3;
-                sunLight.color.setRGB(1.0, 0.95 - (warmth * 0.15), 0.85 - (warmth * 0.25));
+                tabsWrap.appendChild(btn);
             }}
-            solarSlider.addEventListener('input', (e) => updateSolarPosition(e.target.value));
-            updateSolarPosition(12);
+        }}
 
-            // 8. Room Raycasting & Inspector HUD
-            const raycaster = new THREE.Raycaster();
-            const mouse = new THREE.Vector2();
-            let hoveredMesh = null;
-            const inspectorEl = document.getElementById('room-inspector');
+        function renderCadSvg(floorLevel) {{
+            const svg = document.getElementById('cad-svg');
+            svg.innerHTML = '';
 
-            window.addEventListener('mousemove', (e) => {{
-                const rect = renderer.domElement.getBoundingClientRect();
-                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            // Compute plot bounds in meters
+            const plotW = floorplan.plot ? (floorplan.plot.unit === 'feet' ? floorplan.plot.plot_width * 0.3048 : floorplan.plot.plot_width) : 12;
+            const plotL = floorplan.plot ? (floorplan.plot.unit === 'feet' ? floorplan.plot.plot_length * 0.3048 : floorplan.plot.plot_length) : 18;
 
-                raycaster.setFromCamera(mouse, camera);
-                const intersects = raycaster.intersectObjects(roomFloorMeshes);
+            const pad = 1.2;
+            const vbW = plotW + pad * 2;
+            const vbH = plotL + pad * 2;
+            svg.setAttribute('viewBox', `0 0 ${{vbW}} ${{vbH}}`);
 
-                if (intersects.length > 0) {{
-                    const hit = intersects[0].object;
-                    if (hoveredMesh !== hit) {{
-                        if (hoveredMesh) hoveredMesh.material.emissive.setHex(0x000000);
-                        hoveredMesh = hit;
-                        hoveredMesh.material.emissive.setHex(0x553311);
-                        renderer.domElement.style.cursor = 'pointer';
+            // Background plot boundary
+            const rectPlot = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rectPlot.setAttribute('x', pad);
+            rectPlot.setAttribute('y', pad);
+            rectPlot.setAttribute('width', plotW);
+            rectPlot.setAttribute('height', plotL);
+            rectPlot.setAttribute('fill', 'rgba(244, 242, 237, 0.02)');
+            rectPlot.setAttribute('stroke', 'rgba(244, 242, 237, 0.15)');
+            rectPlot.setAttribute('stroke-dasharray', '0.4 0.2');
+            rectPlot.setAttribute('stroke-width', '0.08');
+            svg.appendChild(rectPlot);
+
+            // Filter rooms for active floor
+            const rooms = (floorplan.rooms || []).filter(r => (r.floor || 1) === floorLevel);
+            
+            // Map Vastu zone colors
+            function getVastuFill(zone) {{
+                const z = (zone || '').toUpperCase();
+                if (z.includes('NORTH_EAST') || z.includes('ISHANYA') || z.includes('NORTH')) return 'rgba(74, 144, 226, 0.09)';
+                if (z.includes('SOUTH_EAST') || z.includes('AGNEYA')) return 'rgba(217, 107, 39, 0.12)';
+                if (z.includes('SOUTH_WEST') || z.includes('NAIRUTYA') || z.includes('SOUTH')) return 'rgba(122, 74, 36, 0.12)';
+                if (z.includes('NORTH_WEST') || z.includes('VAYAVYA') || z.includes('WEST')) return 'rgba(142, 149, 162, 0.09)';
+                return 'rgba(229, 169, 60, 0.10)'; // Brahmasthan / Center
+            }}
+
+            // Draw Rooms
+            rooms.forEach(r => {{
+                const rx = r.x + pad;
+                const ry = (plotL - (r.y + r.length)) + pad; // flip Y for CAD standard
+                const rw = r.width;
+                const rl = r.length;
+
+                const poly = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                poly.setAttribute('id', 'svg-room-' + r.id);
+                poly.setAttribute('class', 'svg-room-polygon' + (selectedRoomId === r.id ? ' selected' : ''));
+                poly.setAttribute('x', rx);
+                poly.setAttribute('y', ry);
+                poly.setAttribute('width', rw);
+                poly.setAttribute('height', rl);
+                poly.setAttribute('rx', '0.15');
+                poly.setAttribute('fill', getVastuFill(r.zone));
+                poly.setAttribute('stroke', selectedRoomId === r.id ? '#E5A93C' : 'rgba(244, 242, 237, 0.25)');
+                poly.setAttribute('stroke-width', selectedRoomId === r.id ? '0.22' : '0.10');
+
+                poly.addEventListener('click', (e) => {{
+                    e.stopPropagation();
+                    selectRoom(r.id, '2d');
+                }});
+
+                poly.addEventListener('mouseenter', () => {{
+                    if (selectedRoomId !== r.id) {{
+                        poly.setAttribute('stroke', '#D96B27');
+                        poly.setAttribute('stroke-width', '0.18');
                     }}
+                }});
+
+                poly.addEventListener('mouseleave', () => {{
+                    if (selectedRoomId !== r.id) {{
+                        poly.setAttribute('stroke', 'rgba(244, 242, 237, 0.25)');
+                        poly.setAttribute('stroke-width', '0.10');
+                    }}
+                }});
+
+                svg.appendChild(poly);
+
+                // Room Name
+                const cx = rx + rw / 2;
+                const cy = ry + rl / 2;
+
+                const txtName = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                txtName.setAttribute('x', cx);
+                txtName.setAttribute('y', cy - 0.25);
+                txtName.setAttribute('class', 'svg-room-text');
+                txtName.textContent = r.name;
+                svg.appendChild(txtName);
+
+                // Room Dimensions in feet
+                const wFt = (rw * 3.28084).toFixed(1);
+                const lFt = (rl * 3.28084).toFixed(1);
+                const txtDim = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                txtDim.setAttribute('x', cx);
+                txtDim.setAttribute('y', cy + 0.35);
+                txtDim.setAttribute('class', 'svg-room-dim');
+                txtDim.textContent = `${{wFt}}' × ${{lFt}}'`;
+                svg.appendChild(txtDim);
+
+                // Vastu Tag
+                const txtVastu = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                txtVastu.setAttribute('x', cx);
+                txtVastu.setAttribute('y', cy + 0.85);
+                txtVastu.setAttribute('class', 'svg-room-vastu');
+                const zShort = (r.zone || '').split('_').pop();
+                txtVastu.textContent = `[${{zShort}}]`;
+                svg.appendChild(txtVastu);
+            }});
+
+            // Draw Doors on this floor
+            const doors = (floorplan.doors || []).filter(d => (d.floor || 1) === floorLevel);
+            doors.forEach(d => {{
+                const dx = d.x + pad;
+                const dy = (plotL - d.y) + pad;
+                const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                arc.setAttribute('cx', dx);
+                arc.setAttribute('cy', dy);
+                arc.setAttribute('r', (d.width || 0.9) * 0.4);
+                arc.setAttribute('fill', 'none');
+                arc.setAttribute('stroke', '#D96B27');
+                arc.setAttribute('stroke-width', '0.08');
+                svg.appendChild(arc);
+            }});
+
+            // Draw Windows on this floor
+            const windows = (floorplan.windows || []).filter(w => (w.floor || 1) === floorLevel);
+            windows.forEach(w => {{
+                const wx = w.x + pad;
+                const wy = (plotL - w.y) + pad;
+                const winLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                winLine.setAttribute('x1', wx - 0.4);
+                winLine.setAttribute('y1', wy);
+                winLine.setAttribute('x2', wx + 0.4);
+                winLine.setAttribute('y2', wy);
+                winLine.setAttribute('stroke', '#E5A93C');
+                winLine.setAttribute('stroke-width', '0.12');
+                svg.appendChild(winLine);
+            }});
+        }}
+
+        function updateSvgSelection() {{
+            const polys = document.querySelectorAll('.svg-room-polygon');
+            polys.forEach(p => {{
+                const id = p.getAttribute('id').replace('svg-room-', '');
+                if (id === selectedRoomId) {{
+                    p.classList.add('selected');
+                    p.setAttribute('stroke', '#E5A93C');
+                    p.setAttribute('stroke-width', '0.22');
                 }} else {{
-                    if (hoveredMesh) {{
-                        hoveredMesh.material.emissive.setHex(0x000000);
-                        hoveredMesh = null;
-                        renderer.domElement.style.cursor = 'default';
-                    }}
+                    p.classList.remove('selected');
+                    p.setAttribute('stroke', 'rgba(244, 242, 237, 0.25)');
+                    p.setAttribute('stroke-width', '0.10');
                 }}
             }});
+        }}
 
-            window.addEventListener('click', (e) => {{
-                raycaster.setFromCamera(mouse, camera);
-                const intersects = raycaster.intersectObjects(roomFloorMeshes);
-                if (intersects.length > 0) {{
-                    const d = intersects[0].object.userData;
-                    document.getElementById('insp-name').innerText = d.name;
-                    document.getElementById('insp-zone').innerText = `${{d.zone}} Zone`;
-                    document.getElementById('insp-level').innerText = `Floor ${{d.floor}}`;
-                    document.getElementById('insp-score').innerText = `${{d.score}}/100`;
-                    document.getElementById('insp-dim').innerText = `${{d.widthFt}} × ${{d.lengthFt}} ft`;
-                    document.getElementById('insp-area').innerText = `${{d.areaSqft}} sq.ft`;
-                    document.getElementById('insp-remedy').innerText = d.remedy;
-                    inspectorEl.style.display = 'block';
-                }}
-            }});
+        // ----------------------------------------------------
+        // 2. THREE.JS 3D WEBGL STUDIO SETUP
+        // ----------------------------------------------------
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090B0E);
+        scene.fog = new THREE.FogExp2(0x090B0E, 0.015);
 
-            // Double click to focus camera on room
-            window.addEventListener('dblclick', () => {{
-                if (hoveredMesh) {{
-                    const p = hoveredMesh.position;
-                    controls.target.set(p.x, p.y + 0.5, p.z);
-                    controls.update();
-                }}
-            }});
+        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: false, powerPreference: "high-performance" }});
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
 
-            // Responsive Window Resize
-            window.addEventListener('resize', () => {{
-                camera.aspect = container.clientWidth / container.clientHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(container.clientWidth, container.clientHeight);
-            }});
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.05;
+        controls.minDistance = 4;
+        controls.maxDistance = 80;
 
-            // 9. Render Animation Loop
-            function animate() {{
-                requestAnimationFrame(animate);
-                controls.update();
-                renderer.render(scene, camera);
+        // Lighting System
+        const ambientLight = new THREE.AmbientLight(0xF4F2ED, 0.55);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xF4F2ED, 0x151921, 0.4);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xFFF2DC, 1.35);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.bias = -0.0003;
+        scene.add(sunLight);
+
+        // Ground Plane Grid
+        const gridHelper = new THREE.GridHelper(70, 70, 0xD96B27, 0x22262E);
+        gridHelper.position.y = -0.05;
+        scene.add(gridHelper);
+
+        // Architectural Groups
+        const houseGroup = new THREE.Group();
+        scene.add(houseGroup);
+
+        const floorGroups = [];
+        for (let i = 0; i < numFloors; i++) {{
+            const fg = new THREE.Group();
+            fg.userData = {{ floorIndex: i + 1 }};
+            houseGroup.add(fg);
+            floorGroups.push(fg);
+        }}
+
+        // Style-Driven Palette Parsing
+        function hexToThreeColor(hexStr, fallbackHex) {{
+            try {{
+                const clean = (hexStr || '').replace('#', '');
+                if (clean.length === 6) return new THREE.Color(parseInt(clean, 16));
+            }} catch(e) {{}}
+            return new THREE.Color(fallbackHex);
+        }}
+
+        const wallColor = hexToThreeColor(themeMaterials.wall_color_hex, 0xFAF8F5);
+        const floorColor = hexToThreeColor(themeMaterials.flooring_hex, 0xE8DFD1);
+        const woodColor = hexToThreeColor(themeMaterials.wood_hex, 0x7A4A24);
+        const metalColor = hexToThreeColor(themeMaterials.metal_hex, 0xE5A93C);
+        const fabricColor = hexToThreeColor(themeMaterials.fabric_hex, 0xD96B27);
+
+        // 3D Materials
+        const extWallMat = new THREE.MeshStandardMaterial({{
+            color: wallColor,
+            roughness: 0.85,
+            metalness: 0.05
+        }});
+
+        const cutawayWallMat = new THREE.MeshStandardMaterial({{
+            color: wallColor,
+            roughness: 0.82,
+            metalness: 0.05
+        }});
+
+        const floorSlabMat = new THREE.MeshStandardMaterial({{
+            color: floorColor,
+            roughness: 0.45,
+            metalness: 0.12
+        }});
+
+        const woodMat = new THREE.MeshStandardMaterial({{
+            color: woodColor,
+            roughness: 0.55,
+            metalness: 0.08
+        }});
+
+        const metalMat = new THREE.MeshStandardMaterial({{
+            color: metalColor,
+            roughness: 0.32,
+            metalness: 0.85
+        }});
+
+        const fabricMat = new THREE.MeshStandardMaterial({{
+            color: fabricColor,
+            roughness: 0.90,
+            metalness: 0.02
+        }});
+
+        const glassMat = new THREE.MeshPhysicalMaterial({{
+            color: 0x90CAF9,
+            metalness: 0.1,
+            roughness: 0.1,
+            transmission: 0.88,
+            transparent: true,
+            opacity: 0.55
+        }});
+
+        const wireframeMat = new THREE.MeshBasicMaterial({{
+            color: 0xE5A93C,
+            wireframe: true
+        }});
+
+        // Selected Room Perimeter Glow
+        const selectionBoxGeo = new THREE.BufferGeometry();
+        const selectionBoxMat = new THREE.LineBasicMaterial({{ color: 0xE5A93C, linewidth: 3 }});
+        const selectionBoxLine = new THREE.LineSegments(selectionBoxGeo, selectionBoxMat);
+        selectionBoxLine.visible = false;
+        scene.add(selectionBoxLine);
+
+        // Procedural Furniture Helpers
+        function createLivingFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Area Rug
+            const rugGeo = new THREE.BoxGeometry(rw * 0.55, 0.02, rl * 0.50);
+            const rugMat = new THREE.MeshStandardMaterial({{ color: fabricColor.clone().multiplyScalar(0.75), roughness: 0.95 }});
+            const rug = new THREE.Mesh(rugGeo, rugMat);
+            rug.position.set(0, 0.01, 0);
+            rug.receiveShadow = true;
+            group.add(rug);
+
+            // L-Sectional Sofa
+            const sofaBaseGeo = new THREE.BoxGeometry(rw * 0.48, 0.35, rl * 0.22);
+            const sofa = new THREE.Mesh(sofaBaseGeo, fabricMat);
+            sofa.position.set(0, 0.2, rl * 0.15);
+            sofa.castShadow = true;
+            group.add(sofa);
+
+            const sofaLGeo = new THREE.BoxGeometry(rw * 0.18, 0.35, rl * 0.25);
+            const sofaL = new THREE.Mesh(sofaLGeo, fabricMat);
+            sofaL.position.set(rw * 0.15, 0.2, -rl * 0.02);
+            sofaL.castShadow = true;
+            group.add(sofaL);
+
+            // Coffee Table
+            const tableGeo = new THREE.BoxGeometry(rw * 0.24, 0.28, rl * 0.16);
+            const table = new THREE.Mesh(tableGeo, woodMat);
+            table.position.set(0, 0.15, -rl * 0.04);
+            table.castShadow = true;
+            group.add(table);
+
+            // TV Console & Acoustic Wall Panel
+            const tvPanelGeo = new THREE.BoxGeometry(rw * 0.45, 1.4, 0.05);
+            const tvPanel = new THREE.Mesh(tvPanelGeo, woodMat);
+            tvPanel.position.set(0, 1.0, -rl * 0.42);
+            group.add(tvPanel);
+
+            const tvScreenGeo = new THREE.BoxGeometry(rw * 0.32, 0.65, 0.03);
+            const tvScreenMat = new THREE.MeshBasicMaterial({{ color: 0x111111 }});
+            const tvScreen = new THREE.Mesh(tvScreenGeo, tvScreenMat);
+            tvScreen.position.set(0, 1.1, -rl * 0.39);
+            group.add(tvScreen);
+
+            return group;
+        }}
+
+        function createBedroomFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Bed Base & Mattress
+            const bedGeo = new THREE.BoxGeometry(rw * 0.45, 0.45, rl * 0.55);
+            const bed = new THREE.Mesh(bedGeo, fabricMat);
+            bed.position.set(0, 0.25, -rl * 0.05);
+            bed.castShadow = true;
+            group.add(bed);
+
+            // Headboard
+            const hbGeo = new THREE.BoxGeometry(rw * 0.52, 1.0, 0.1);
+            const hb = new THREE.Mesh(hbGeo, woodMat);
+            hb.position.set(0, 0.55, -rl * 0.35);
+            group.add(hb);
+
+            // Nightstands
+            const nsGeo = new THREE.BoxGeometry(rw * 0.10, 0.35, 0.35);
+            const nsLeft = new THREE.Mesh(nsGeo, woodMat);
+            nsLeft.position.set(-rw * 0.30, 0.18, -rl * 0.28);
+            group.add(nsLeft);
+
+            const nsRight = new THREE.Mesh(nsGeo, woodMat);
+            nsRight.position.set(rw * 0.30, 0.18, -rl * 0.28);
+            group.add(nsRight);
+
+            // Wardrobe
+            const wardGeo = new THREE.BoxGeometry(rw * 0.65, 2.3, 0.55);
+            const ward = new THREE.Mesh(wardGeo, woodMat);
+            ward.position.set(0, 1.15, rl * 0.38);
+            ward.castShadow = true;
+            group.add(ward);
+
+            return group;
+        }}
+
+        function createKitchenFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // L-Counter Top Slab
+            const counterGeo = new THREE.BoxGeometry(rw * 0.75, 0.85, 0.65);
+            const counterMat = new THREE.MeshStandardMaterial({{ color: 0x1A1C1E, roughness: 0.25, metalness: 0.3 }});
+            const counter = new THREE.Mesh(counterGeo, counterMat);
+            counter.position.set(0, 0.45, -rl * 0.32);
+            counter.castShadow = true;
+            group.add(counter);
+
+            // Return Counter
+            const returnGeo = new THREE.BoxGeometry(0.65, 0.85, rl * 0.45);
+            const retCounter = new THREE.Mesh(returnGeo, counterMat);
+            retCounter.position.set(-rw * 0.35, 0.45, 0);
+            group.add(retCounter);
+
+            // Overhead Cabinets
+            const ohGeo = new THREE.BoxGeometry(rw * 0.75, 0.75, 0.38);
+            const ohCab = new THREE.Mesh(ohGeo, woodMat);
+            ohCab.position.set(0, 2.0, -rl * 0.35);
+            group.add(ohCab);
+
+            // Stainless Chimney
+            const chimGeo = new THREE.BoxGeometry(0.5, 0.5, 0.4);
+            const chim = new THREE.Mesh(chimGeo, metalMat);
+            chim.position.set(0, 1.8, -rl * 0.32);
+            group.add(chim);
+
+            return group;
+        }}
+
+        function createDiningFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Dining Table
+            const tableGeo = new THREE.BoxGeometry(rw * 0.45, 0.75, rl * 0.32);
+            const table = new THREE.Mesh(tableGeo, woodMat);
+            table.position.set(0, 0.38, 0);
+            table.castShadow = true;
+            group.add(table);
+
+            // Chairs
+            const chairGeo = new THREE.BoxGeometry(0.38, 0.42, 0.38);
+            for (let i = -1; i <= 1; i += 2) {{
+                const c1 = new THREE.Mesh(chairGeo, fabricMat);
+                c1.position.set(i * (rw * 0.15), 0.22, -rl * 0.24);
+                group.add(c1);
+
+                const c2 = new THREE.Mesh(chairGeo, fabricMat);
+                c2.position.set(i * (rw * 0.15), 0.22, rl * 0.24);
+                group.add(c2);
             }}
-            animate();
-        </script>
-    </body>
-    </html>
-    """
+
+            // Suspended Pendant Bar
+            const pendGeo = new THREE.CylinderGeometry(0.04, 0.04, rw * 0.40);
+            const pend = new THREE.Mesh(pendGeo, metalMat);
+            pend.rotation.z = Math.PI / 2;
+            pend.position.set(0, 2.0, 0);
+            group.add(pend);
+
+            return group;
+        }}
+
+        function createPujaFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Stepped Mandir Pedestal
+            const baseGeo = new THREE.BoxGeometry(rw * 0.55, 0.45, rl * 0.45);
+            const base = new THREE.Mesh(baseGeo, woodMat);
+            base.position.set(0, 0.23, 0);
+            group.add(base);
+
+            // Mandir Back Canopy
+            const canGeo = new THREE.BoxGeometry(rw * 0.50, 1.2, 0.08);
+            const canopy = new THREE.Mesh(canGeo, woodMat);
+            canopy.position.set(0, 0.95, -rl * 0.18);
+            group.add(canopy);
+
+            // Golden Idol Silhouette
+            const idolGeo = new THREE.ConeGeometry(0.18, 0.4, 16);
+            const idol = new THREE.Mesh(idolGeo, metalMat);
+            idol.position.set(0, 0.65, 0);
+            group.add(idol);
+
+            // Warm Mandir Accent Point Light
+            const mandirLight = new THREE.PointLight(0xFFB74D, 0.8, 3.5);
+            mandirLight.position.set(0, 1.2, 0);
+            group.add(mandirLight);
+
+            return group;
+        }}
+
+        function createBathroomFurniture(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Vanity Counter
+            const vanGeo = new THREE.BoxGeometry(rw * 0.35, 0.45, 0.45);
+            const van = new THREE.Mesh(vanGeo, woodMat);
+            van.position.set(-rw * 0.25, 0.55, -rl * 0.25);
+            group.add(van);
+
+            // Vanity Mirror
+            const mirGeo = new THREE.BoxGeometry(rw * 0.30, 0.65, 0.02);
+            const mirror = new THREE.Mesh(mirGeo, glassMat);
+            mirror.position.set(-rw * 0.25, 1.15, -rl * 0.45);
+            group.add(mirror);
+
+            // WC
+            const wcGeo = new THREE.BoxGeometry(0.35, 0.40, 0.50);
+            const wcMat = new THREE.MeshStandardMaterial({{ color: 0xFDFDFD, roughness: 0.15 }});
+            const wc = new THREE.Mesh(wcGeo, wcMat);
+            wc.position.set(rw * 0.25, 0.25, -rl * 0.20);
+            group.add(wc);
+
+            // Glass Shower Partition
+            const partGeo = new THREE.BoxGeometry(0.04, 2.0, rl * 0.45);
+            const part = new THREE.Mesh(partGeo, glassMat);
+            part.position.set(0, 1.0, rl * 0.20);
+            group.add(part);
+
+            return group;
+        }}
+
+        // Populate Multi-Floor Procedural Model
+        const roomMeshMap = new Map();
+        const FLOOR_H = 3.0;
+        const WALL_CUT_H = 1.35; // Dollhouse Cutaway Wall Height
+        const WALL_FULL_H = 2.85; // Full Exterior Height
+
+        function buildProceduralHouse() {{
+            const rooms = floorplan.rooms || [];
+            
+            rooms.forEach(r => {{
+                const fIdx = (r.floor || 1) - 1;
+                const fg = floorGroups[fIdx];
+                if (!fg) return;
+
+                const baseElevation = fIdx * FLOOR_H;
+                const rw = r.width;
+                const rl = r.length;
+                const cx = r.x + rw / 2;
+                const cz = r.y + rl / 2;
+
+                const roomGroup = new THREE.Group();
+                roomGroup.position.set(cx, baseElevation, cz);
+                roomGroup.userData = {{
+                    roomId: r.id,
+                    roomName: r.name,
+                    floor: r.floor || 1,
+                    width: rw,
+                    length: rl,
+                    cx: cx,
+                    cz: cz,
+                    baseElevation: baseElevation
+                }};
+
+                // Floor Slab
+                const slabGeo = new THREE.BoxGeometry(rw, 0.12, rl);
+                const slabMesh = new THREE.Mesh(slabGeo, floorSlabMat);
+                slabMesh.position.y = 0.06;
+                slabMesh.receiveShadow = true;
+                slabMesh.userData = {{ roomId: r.id, isFloorTile: true }};
+                roomGroup.add(slabMesh);
+
+                // Room Walls (Cutaway mode default: 1.35m height)
+                const t = 0.16; // wall thickness
+                const wGeoN = new THREE.BoxGeometry(rw, WALL_CUT_H, t);
+                const wN = new THREE.Mesh(wGeoN, cutawayWallMat);
+                wN.position.set(0, WALL_CUT_H / 2, -rl / 2 + t / 2);
+                wN.castShadow = true;
+                wN.receiveShadow = true;
+                wN.userData = {{ isWall: true }};
+                roomGroup.add(wN);
+
+                const wGeoS = new THREE.BoxGeometry(rw, WALL_CUT_H, t);
+                const wS = new THREE.Mesh(wGeoS, cutawayWallMat);
+                wS.position.set(0, WALL_CUT_H / 2, rl / 2 - t / 2);
+                wS.castShadow = true;
+                wS.receiveShadow = true;
+                wS.userData = {{ isWall: true }};
+                roomGroup.add(wS);
+
+                const wGeoW = new THREE.BoxGeometry(t, WALL_CUT_H, rl - t * 2);
+                const wW = new THREE.Mesh(wGeoW, cutawayWallMat);
+                wW.position.set(-rw / 2 + t / 2, WALL_CUT_H / 2, 0);
+                wW.castShadow = true;
+                wW.receiveShadow = true;
+                wW.userData = {{ isWall: true }};
+                roomGroup.add(wW);
+
+                const wGeoE = new THREE.BoxGeometry(t, WALL_CUT_H, rl - t * 2);
+                const wE = new THREE.Mesh(wGeoE, cutawayWallMat);
+                wE.position.set(rw / 2 - t / 2, WALL_CUT_H / 2, 0);
+                wE.castShadow = true;
+                wE.receiveShadow = true;
+                wE.userData = {{ isWall: true }};
+                roomGroup.add(wE);
+
+                // Furniture Placement
+                const rName = r.name.toLowerCase();
+                let furn = null;
+                if (rName.includes('living')) furn = createLivingFurniture(r);
+                else if (rName.includes('master')) furn = createBedroomFurniture(r);
+                else if (rName.includes('bed')) furn = createBedroomFurniture(r);
+                else if (rName.includes('kitchen')) furn = createKitchenFurniture(r);
+                else if (rName.includes('dining')) furn = createDiningFurniture(r);
+                else if (rName.includes('puja') || rName.includes('pooja')) furn = createPujaFurniture(r);
+                else if (rName.includes('bath') || rName.includes('toilet') || rName.includes('wc')) furn = createBathroomFurniture(r);
+
+                if (furn) {{
+                    furn.userData = {{ isFurniture: true }};
+                    roomGroup.add(furn);
+                }}
+
+                fg.add(roomGroup);
+                roomMeshMap.set(r.id, roomGroup);
+            }});
+
+            // Center Scene Camera
+            const plotW = floorplan.plot ? (floorplan.plot.unit === 'feet' ? floorplan.plot.plot_width * 0.3048 : floorplan.plot.plot_width) : 12;
+            const plotL = floorplan.plot ? (floorplan.plot.unit === 'feet' ? floorplan.plot.plot_length * 0.3048 : floorplan.plot.plot_length) : 18;
+            defaultTarget.set(plotW / 2, (numFloors * FLOOR_H) / 3, plotL / 2);
+            defaultCamPos.set(plotW * 1.6, Math.max(numFloors * 5.5, 14), plotL * 1.8);
+
+            camera.position.copy(defaultCamPos);
+            controls.target.copy(defaultTarget);
+            controls.update();
+        }}
+
+        const defaultCamPos = new THREE.Vector3(20, 16, 25);
+        const defaultTarget = new THREE.Vector3(7, 2, 9);
+
+        buildProceduralHouse();
+
+        // ----------------------------------------------------
+        // 3. SYNCHRONIZED ROOM SELECTION & CAMERA FLY-TO
+        // ----------------------------------------------------
+        let isAnimatingCamera = false;
+        let animProgress = 0;
+        let startCamPos = new THREE.Vector3();
+        let targetCamPos = new THREE.Vector3();
+        let startTarget = new THREE.Vector3();
+        let endTarget = new THREE.Vector3();
+
+        function selectRoom(roomId, source) {{
+            selectedRoomId = roomId;
+            updateSvgSelection();
+
+            const roomGroup = roomMeshMap.get(roomId);
+            if (!roomGroup) return;
+
+            const uData = roomGroup.userData;
+            const rFloor = uData.floor;
+
+            // Automatically switch floor to reveal room
+            if (currentFloor !== rFloor) {{
+                switchFloor(rFloor);
+            }}
+
+            // Highlight selected room floor outline in 3D
+            const halfW = uData.width / 2;
+            const halfL = uData.length / 2;
+            const yElevation = uData.baseElevation + 0.14;
+
+            const boxPoints = [
+                new THREE.Vector3(-halfW, 0, -halfL),
+                new THREE.Vector3(halfW, 0, -halfL),
+                new THREE.Vector3(halfW, 0, halfL),
+                new THREE.Vector3(-halfW, 0, halfL),
+                new THREE.Vector3(-halfW, 0, -halfL)
+            ];
+            selectionBoxGeo.setFromPoints(boxPoints);
+            selectionBoxLine.position.set(uData.cx, yElevation, uData.cz);
+            selectionBoxLine.visible = true;
+
+            // Automatically set Cutaway mode so walls don't block camera
+            setViewMode('cutaway');
+
+            // Setup Smooth Camera Fly-To Lerp (ease-out over ~0.7s)
+            startCamPos.copy(camera.position);
+            startTarget.copy(controls.target);
+
+            endTarget.set(uData.cx, uData.baseElevation + 0.7, uData.cz);
+            
+            // Angled isometric close-up view
+            const offsetDist = Math.max(uData.width, uData.length) * 1.1 + 2.5;
+            targetCamPos.set(
+                uData.cx + offsetDist * 0.75,
+                uData.baseElevation + offsetDist * 0.95,
+                uData.cz + offsetDist * 0.85
+            );
+
+            isAnimatingCamera = true;
+            animProgress = 0;
+
+            // Populate & Display Room Interior & Vastu Card
+            showRoomInteriorCard(roomId);
+        }}
+
+        function showRoomInteriorCard(roomId) {{
+            const card = document.getElementById('room-interior-card');
+            const roomGroup = roomMeshMap.get(roomId);
+            if (!card || !roomGroup) return;
+
+            const uData = roomGroup.userData;
+            const roomName = uData.roomName;
+
+            // Query interior spec & vastu
+            const rSpec = (interiorData.rooms || []).find(r => r.room_id === roomId || r.room_name === roomName);
+            const vItem = vastuData[roomName] || {{ zone: "Central", score: 90 }};
+
+            document.getElementById('card-room-name').innerText = roomName + ` (Level ${{uData.floor}})`;
+            document.getElementById('card-vastu-badge').innerHTML = `<span>🧭</span> ${{vItem.zone}} • Score: ${{Math.round(vItem.score)}}/100`;
+            document.getElementById('card-style-pill').innerText = `🎨 ${{styleName}}`;
+
+            if (rSpec) {{
+                document.getElementById('card-wall-swatch').style.background = rSpec.wall_color_hex || '#FAF8F5';
+                document.getElementById('card-wall-text').innerText = rSpec.wall_finish || 'Textured Lime-wash';
+
+                document.getElementById('card-floor-swatch').style.background = rSpec.flooring_hex || '#E8DFD1';
+                document.getElementById('card-floor-text').innerText = rSpec.flooring_material || 'Porcelain Tile';
+
+                document.getElementById('card-lighting-text').innerText = (rSpec.lighting_plan && rSpec.lighting_plan[0]) || '3000K warm cove LED';
+
+                const listEl = document.getElementById('card-furn-list');
+                listEl.innerHTML = '';
+                (rSpec.furniture_checklist || []).slice(0, 4).forEach(f => {{
+                    const li = document.createElement('li');
+                    li.className = 'card-furn-item';
+                    li.innerHTML = `<span>${{f.item}}</span><span class="card-furn-dim">${{f.dimensions}}</span>`;
+                    listEl.appendChild(li);
+                }});
+
+                const costVal = rSpec.estimated_interior_cost_inr || 0;
+                const costStr = costVal >= 100000 ? `₹ ${{ (costVal / 100000).toFixed(2) }} Lakhs` : `₹ ${{ Math.round(costVal).toLocaleString('en-IN') }}`;
+                document.getElementById('card-cost-val').innerText = costStr;
+            }}
+
+            card.style.display = 'block';
+        }}
+
+        function resetToFullHouseView() {{
+            selectedRoomId = null;
+            updateSvgSelection();
+            selectionBoxLine.visible = false;
+            document.getElementById('room-interior-card').style.display = 'none';
+
+            // Reset camera smoothly
+            startCamPos.copy(camera.position);
+            startTarget.copy(controls.target);
+            targetCamPos.copy(defaultCamPos);
+            endTarget.copy(defaultTarget);
+
+            isAnimatingCamera = true;
+            animProgress = 0;
+        }}
+
+        // Card button events
+        document.getElementById('card-close-btn').addEventListener('click', () => {{
+            document.getElementById('room-interior-card').style.display = 'none';
+        }});
+        document.getElementById('card-reset-cam-btn').addEventListener('click', resetToFullHouseView);
+        document.getElementById('btn-reset-view').addEventListener('click', resetToFullHouseView);
+
+        // Floor Switching (Synced between 2D and 3D)
+        function switchFloor(floorNum) {{
+            currentFloor = floorNum;
+            setupCadFloorTabs();
+            renderCadSvg(floorNum);
+
+            // Filter 3D floors
+            floorGroups.forEach((fg, i) => {{
+                fg.visible = (i + 1) === floorNum;
+            }});
+        }}
+
+        // View Modes: Cutaway, Exterior, Exploded, Wireframe
+        function setViewMode(mode) {{
+            document.querySelectorAll('#view-mode-group .hud-btn').forEach(b => {{
+                b.classList.toggle('active', b.dataset.mode === mode);
+            }});
+
+            floorGroups.forEach((fg, fIdx) => {{
+                fg.traverse(child => {{
+                    if (child.userData && child.userData.isWall) {{
+                        if (mode === 'cutaway') {{
+                            child.scale.y = 1.0;
+                            child.material = cutawayWallMat;
+                        }} else if (mode === 'exterior') {{
+                            child.scale.y = WALL_FULL_H / WALL_CUT_H;
+                            child.material = extWallMat;
+                        }} else if (mode === 'wireframe') {{
+                            child.material = wireframeMat;
+                        }}
+                    }}
+                }});
+
+                // Exploded mode height separation
+                if (mode === 'exploded') {{
+                    fg.position.y = fIdx * (FLOOR_H * 1.5);
+                }} else {{
+                    fg.position.y = 0;
+                }}
+            }});
+        }}
+
+        document.querySelectorAll('#view-mode-group .hud-btn').forEach(btn => {{
+            btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+        }});
+
+        // Solar Sun Path Simulation
+        const solarSlider = document.getElementById('solar-slider');
+        const solarLabel = document.getElementById('solar-time-label');
+
+        function updateSunPosition(hour) {{
+            const rad = ((hour - 6) / 12) * Math.PI;
+            const sunX = Math.cos(rad) * 35;
+            const sunY = Math.sin(rad) * 30;
+            const sunZ = Math.sin(rad * 0.8) * 15;
+            sunLight.position.set(sunX, Math.max(sunY, 4), sunZ);
+
+            const hrInt = Math.floor(hour);
+            const minInt = Math.round((hour - hrInt) * 60);
+            const ampm = hrInt >= 12 ? 'PM' : 'AM';
+            const displayHr = hrInt > 12 ? hrInt - 12 : (hrInt === 0 ? 12 : hrInt);
+            solarLabel.innerText = `${{displayHr}}:${{minInt < 10 ? '0' : ''}}${{minInt}} ${{ampm}}`;
+        }}
+
+        solarSlider.addEventListener('input', (e) => updateSunPosition(parseFloat(e.target.value)));
+        updateSunPosition(11.0);
+
+        // Raycasting for Direct 3D Room Clicks
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        container.addEventListener('click', (e) => {{
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(houseGroup.children, true);
+
+            for (let hit of intersects) {{
+                let obj = hit.object;
+                while (obj && obj !== houseGroup) {{
+                    if (obj.userData && obj.userData.roomId) {{
+                        selectRoom(obj.userData.roomId, '3d');
+                        return;
+                    }}
+                    obj = obj.parent;
+                }}
+            }}
+        }});
+
+        // Resize Listener
+        window.addEventListener('resize', () => {{
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }});
+
+        // Initialize 2D
+        setupCadFloorTabs();
+        renderCadSvg(1);
+
+        // Render & Animation Loop
+        function animate() {{
+            requestAnimationFrame(animate);
+
+            // Smooth Camera Interpolation (Ease-Out Lerp)
+            if (isAnimatingCamera) {{
+                animProgress += 0.04;
+                if (animProgress >= 1.0) {{
+                    animProgress = 1.0;
+                    isAnimatingCamera = false;
+                }}
+                // Cubic ease out
+                const t = 1 - Math.pow(1 - animProgress, 3);
+                camera.position.lerpVectors(startCamPos, targetCamPos, t);
+                controls.target.lerpVectors(startTarget, endTarget, t);
+            }}
+
+            controls.update();
+            renderer.render(scene, camera);
+        }}
+        animate();
+    </script>
+</body>
+</html>
+"""
 
     components.html(html_content, height=height, scrolling=False)
