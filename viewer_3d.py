@@ -747,7 +747,11 @@ def render_interactive_3d_viewer(
             const rooms = (floorplan.rooms || []).filter(r => (r.floor || 1) === floorLevel);
             
             // Map Vastu zone colors
-            function getVastuFill(zone) {{
+            function getVastuFill(zone, roomType, roomName) {{
+                const rN = (roomName || '').toLowerCase();
+                const rT = (roomType || '').toLowerCase();
+                if (rN.includes('pool') || rT.includes('pool')) return 'rgba(56, 189, 248, 0.22)';
+                if (rN.includes('theater') || rT.includes('theater')) return 'rgba(217, 107, 39, 0.20)';
                 const z = (zone || '').toUpperCase();
                 if (z.includes('NORTH_EAST') || z.includes('ISHANYA') || z.includes('NORTH')) return 'rgba(74, 144, 226, 0.09)';
                 if (z.includes('SOUTH_EAST') || z.includes('AGNEYA')) return 'rgba(217, 107, 39, 0.12)';
@@ -771,7 +775,7 @@ def render_interactive_3d_viewer(
                 poly.setAttribute('width', rw);
                 poly.setAttribute('height', rl);
                 poly.setAttribute('rx', '0.12');
-                poly.setAttribute('fill', getVastuFill(r.zone));
+                poly.setAttribute('fill', getVastuFill(r.zone, r.room_type, r.name));
                 poly.setAttribute('stroke', selectedRoomId === r.id ? '#E5A93C' : 'rgba(244, 242, 237, 0.22)');
                 poly.setAttribute('stroke-width', selectedRoomId === r.id ? '0.24' : '0.12');
 
@@ -844,6 +848,34 @@ def render_interactive_3d_viewer(
                     const zShort = (r.zone || '').split('_').pop();
                     txtVastu.textContent = `[${{zShort}}]`;
                     svg.appendChild(txtVastu);
+                }}
+
+                // Amenity CAD Accents: Swimming Pool Waves or Theater Screen
+                const lowName = (r.name || '').toLowerCase();
+                const lowType = (r.room_type || '').toLowerCase();
+                if (lowName.includes('pool') || lowType.includes('pool')) {{
+                    for (let wi = 1; wi <= 2; wi++) {{
+                        const wave = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        const wy = ry + (rl * (wi === 1 ? 0.22 : 0.78));
+                        const wSpan = rw * 0.70;
+                        const wLeft = cx - wSpan / 2;
+                        wave.setAttribute('d', `M ${{wLeft}} ${{wy}} Q ${{cx - wSpan * 0.25}} ${{wy - 0.15}}, ${{cx}} ${{wy}} T ${{wLeft + wSpan}} ${{wy}}`);
+                        wave.setAttribute('fill', 'none');
+                        wave.setAttribute('stroke', '#38BDF8');
+                        wave.setAttribute('stroke-width', '0.08');
+                        wave.setAttribute('stroke-linecap', 'round');
+                        svg.appendChild(wave);
+                    }}
+                }} else if (lowName.includes('theater') || lowType.includes('theater')) {{
+                    const screen = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const sy = ry + 0.35;
+                    const sSpan = rw * 0.65;
+                    const sLeft = cx - sSpan / 2;
+                    screen.setAttribute('d', `M ${{sLeft}} ${{sy}} Q ${{cx}} ${{sy + 0.20}}, ${{sLeft + sSpan}} ${{sy}}`);
+                    screen.setAttribute('fill', 'none');
+                    screen.setAttribute('stroke', '#E5A93C');
+                    screen.setAttribute('stroke-width', '0.14');
+                    svg.appendChild(screen);
                 }}
             }});
 
@@ -1210,6 +1242,109 @@ def render_interactive_3d_viewer(
             return group;
         }}
 
+        function createSwimmingPool(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Coping Deck Border
+            const deckGeo = new THREE.BoxGeometry(rw * 0.88, 0.08, rl * 0.82);
+            const deckMat = new THREE.MeshStandardMaterial({{ color: 0xD8D4CD, roughness: 0.65 }});
+            const deck = new THREE.Mesh(deckGeo, deckMat);
+            deck.position.set(0, 0.04, 0);
+            deck.receiveShadow = true;
+            group.add(deck);
+
+            // Water Basin
+            const waterGeo = new THREE.BoxGeometry(rw * 0.72, 0.06, rl * 0.66);
+            const waterMat = new THREE.MeshPhysicalMaterial({{
+                color: 0x00B4D8,
+                roughness: 0.05,
+                metalness: 0.1,
+                transmission: 0.85,
+                transparent: true,
+                opacity: 0.78,
+                reflectivity: 0.9
+            }});
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.position.set(0, 0.07, 0);
+            group.add(water);
+
+            // Underwater Cyan Glow
+            const poolLight = new THREE.PointLight(0x00E5FF, 1.2, 4.5);
+            poolLight.position.set(0, 0.25, 0);
+            group.add(poolLight);
+
+            // Stainless Steel Pool Ladder / Rail
+            const railGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.55);
+            const railMat = new THREE.MeshStandardMaterial({{ color: 0xEEEEEE, metalness: 0.95, roughness: 0.1 }});
+            const rail1 = new THREE.Mesh(railGeo, railMat);
+            rail1.position.set(-rw * 0.30, 0.28, -rl * 0.28);
+            group.add(rail1);
+
+            const rail2 = new THREE.Mesh(railGeo, railMat);
+            rail2.position.set(-rw * 0.24, 0.28, -rl * 0.28);
+            group.add(rail2);
+
+            return group;
+        }}
+
+        function createHomeTheater(room) {{
+            const group = new THREE.Group();
+            const rw = room.width;
+            const rl = room.length;
+
+            // Carpeted Acoustic Floor / Tier 1 Riser
+            const riserGeo = new THREE.BoxGeometry(rw * 0.85, 0.22, rl * 0.40);
+            const riserMat = new THREE.MeshStandardMaterial({{ color: 0x1A1C23, roughness: 0.95 }});
+            const riser = new THREE.Mesh(riserGeo, riserMat);
+            riser.position.set(0, 0.11, rl * 0.18);
+            riser.receiveShadow = true;
+            group.add(riser);
+
+            // Cinema Screen on Front Wall (16:9 Curved Look)
+            const screenW = rw * 0.75;
+            const screenH = Math.min(1.6, screenW * 0.56);
+            const screenFrameGeo = new THREE.BoxGeometry(screenW + 0.1, screenH + 0.1, 0.06);
+            const frameMat = new THREE.MeshStandardMaterial({{ color: 0x090B0E, roughness: 0.4 }});
+            const screenFrame = new THREE.Mesh(screenFrameGeo, frameMat);
+            screenFrame.position.set(0, 1.2, -rl * 0.44);
+            group.add(screenFrame);
+
+            const screenGeo = new THREE.BoxGeometry(screenW, screenH, 0.04);
+            const screenMat = new THREE.MeshBasicMaterial({{ color: 0x243B55 }}); // Cinematic blue glow
+            const screen = new THREE.Mesh(screenGeo, screenMat);
+            screen.position.set(0, 1.2, -rl * 0.42);
+            group.add(screen);
+
+            // Recliner Rows (Row 1: Floor level, Row 2: Raised on Riser)
+            const reclinerMat = new THREE.MeshStandardMaterial({{ color: 0x4A1E18, roughness: 0.75 }}); // Rich burgundy/terracotta leather
+            const chairGeo = new THREE.BoxGeometry(0.55, 0.50, 0.55);
+
+            // Row 1
+            for (let i = -1; i <= 1; i++) {{
+                const chair = new THREE.Mesh(chairGeo, reclinerMat);
+                chair.position.set(i * (rw * 0.24), 0.25, -rl * 0.05);
+                chair.castShadow = true;
+                group.add(chair);
+            }}
+
+            // Row 2 (Tiered)
+            for (let i = -1; i <= 1; i++) {{
+                const chair2 = new THREE.Mesh(chairGeo, reclinerMat);
+                chair2.position.set(i * (rw * 0.24), 0.47, rl * 0.18);
+                chair2.castShadow = true;
+                group.add(chair2);
+            }}
+
+            // Ambient Sconces
+            const sconceLight = new THREE.PointLight(0xE5A93C, 0.6, 3.5);
+            sconceLight.position.set(0, 1.8, 0);
+            group.add(sconceLight);
+
+            return group;
+        }}
+
         function createBathroomFurniture(room) {{
             const group = new THREE.Group();
             const rw = room.width;
@@ -1320,8 +1455,11 @@ def render_interactive_3d_viewer(
 
                 // Furniture Placement
                 const rName = r.name.toLowerCase();
+                const rType = (r.room_type || '').toLowerCase();
                 let furn = null;
-                if (rName.includes('living')) furn = createLivingFurniture(r);
+                if (rName.includes('pool') || rType.includes('pool')) furn = createSwimmingPool(r);
+                else if (rName.includes('theater') || rType.includes('theater')) furn = createHomeTheater(r);
+                else if (rName.includes('living')) furn = createLivingFurniture(r);
                 else if (rName.includes('master')) furn = createBedroomFurniture(r);
                 else if (rName.includes('bed')) furn = createBedroomFurniture(r);
                 else if (rName.includes('kitchen')) furn = createKitchenFurniture(r);

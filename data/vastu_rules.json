@@ -187,6 +187,36 @@
       "remedies": {
         "North-East": "Keep floor dry, install water filtration in NE corner, place green plants."
       }
+    },
+    "Swimming Pool": {
+      "ideal_zones": ["North-East", "North", "East"],
+      "acceptable_zones": ["North-West"],
+      "prohibited_zones": ["South-West", "South-East", "South", "Brahmasthan"],
+      "weight": 1.2,
+      "remedies": {
+        "South-West": "Water body in Earth zone creates severe elemental clash. Install copper spiral harmonizers and warm yellow perimeter lighting.",
+        "South-East": "Fire-water conflict in Agni quadrant. Surround pool with terracotta planters and ensure good separation from kitchen.",
+        "South": "Maintain blue crystal energy stones around coping to soften Yama downward energy."
+      }
+    },
+    "Home Movie Theater": {
+      "ideal_zones": ["West", "South-West", "North-West"],
+      "acceptable_zones": ["South", "North"],
+      "prohibited_zones": ["North-East", "Brahmasthan"],
+      "weight": 1.0,
+      "remedies": {
+        "North-East": "Dark heavy entertainment in sacred Ishanya disturbs cosmic flow. Add warm 3000K indirect perimeter lighting and maintain crystal pyramid at NE.",
+        "Brahmasthan": "Central space should remain open. Avoid heavy soundproofing walls; use demountable acoustic partitions."
+      }
+    },
+    "Gym / Fitness Lounge": {
+      "ideal_zones": ["South-West", "South", "North-West"],
+      "acceptable_zones": ["West", "South-East"],
+      "prohibited_zones": ["North-East", "Brahmasthan"],
+      "weight": 0.8,
+      "remedies": {
+        "North-East": "Place heavy gym equipment against Southern or Western wall; keep NE corner light with yoga mats."
+      }
     }
   }
 }

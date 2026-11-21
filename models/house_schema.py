@@ -35,6 +35,9 @@ class RoomType(str, Enum):
     STORE_ROOM = "Store Room"
     PARKING = "Parking/Porch"
     UTILITY = "Utility"
+    SWIMMING_POOL = "Swimming Pool"
+    HOME_THEATER = "Home Movie Theater"
+    GYM_LOUNGE = "Gym / Fitness Lounge"
 
 
 class UnitType(str, Enum):
@@ -49,8 +52,14 @@ class PlotInput(BaseModel):
     unit: UnitType = Field(default=UnitType.METERS, description="Unit of measurement: meters or feet")
     facing: CompassDirection = Field(default=CompassDirection.EAST, description="Main road / plot entry facing direction")
     road_width: float = Field(default=9.0, gt=0, description="Width of the front approach road in meters")
-    target_bhk: int = Field(default=2, ge=1, le=5, description="Desired BHK count: 1, 2, 3, 4, 5 BHK")
-    include_parking: bool = Field(default=False, description="Whether to include dedicated car parking/porch")
+    target_bhk: int = Field(default=3, ge=1, le=6, description="Desired BHK count: 1 to 6 BHK")
+    target_bathrooms: int = Field(default=3, ge=1, le=6, description="Desired bathroom count: 1 to 6")
+    target_budget_lakhs: float = Field(default=65.0, ge=15.0, le=500.0, description="Target budget in INR Lakhs")
+    include_parking: bool = Field(default=True, description="Whether to include dedicated car parking/porch")
+    include_swimming_pool: bool = Field(default=False, description="Whether outdoor/courtyard swimming pool is requested")
+    include_home_theater: bool = Field(default=False, description="Whether dedicated home movie theater is requested")
+    include_pooja_room: bool = Field(default=True, description="Whether dedicated pooja room is requested")
+    include_gym_lounge: bool = Field(default=False, description="Whether gym/fitness lounge is requested")
     floors: int = Field(default=1, ge=1, le=4, description="Number of storeys")
     budget_tier: str = Field(default="Standard", description="Construction finish tier: Economy, Standard, Premium")
     interior_style: str = Field(default="Neo-Vedic Teak & Brass", description="Selected interior design theme")
@@ -199,6 +208,10 @@ class CostBreakdown(BaseModel):
     sand_cft: float
     aggregate_cft: float
     bricks_count: int
+    swimming_pool_cost_inr: float = Field(default=0.0, description="Swimming pool construction and filtration cost")
+    home_theater_cost_inr: float = Field(default=0.0, description="Home movie theater acoustic & AV cost")
+    target_budget_inr: float = Field(default=0.0, description="Client specified target budget in INR")
+    budget_variance_inr: float = Field(default=0.0, description="Delta between target budget and total estimated cost")
 
     @property
     def formatted_total_inr(self) -> str:

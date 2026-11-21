@@ -19,7 +19,9 @@ import viewer_3d
 import interior_designer
 import cost_estimator
 import drawing_exporter
+import models.house_schema
 
+importlib.reload(models.house_schema)
 importlib.reload(ui_theme)
 importlib.reload(viewer_3d)
 importlib.reload(interior_designer)
@@ -75,8 +77,13 @@ def main():
             "unit": "Feet",
             "facing": CompassDirection.NORTH.value,
             "bhk": 3,
+            "bathrooms": 3,
             "floors": 2,
+            "budget_lakhs": 65.0,
             "parking": True,
+            "swimming_pool": False,
+            "home_theater": False,
+            "pooja_room": True,
             "tier": "Standard",
             "style": DEFAULT_STYLE
         }
@@ -87,20 +94,17 @@ def main():
         preset_triggered = st.session_state.preset_prompt
         st.session_state.preset_prompt = None
 
-    # Top Animated Border-Beam AI Command Bar
-    render_command_bar_container()
-    st.markdown('<div class="command-beam-box"><div class="command-inner">', unsafe_allow_html=True)
+    # Top AI Command Bar (Clean input container without empty border box)
     c_in, c_btn = st.columns([5, 1])
     with c_in:
         ai_prompt_val = st.text_input(
             "Natural Language AI Architect Prompt",
-            placeholder="Type your dream house specs (e.g. 'Design a 30x50 East 3BHK duplex with Warm Japandi interiors and pooja room')",
+            placeholder="Type your dream house specs (e.g. 'Design a 40x60 North 4BHK with pool, theater, and Neo-Vedic interiors at ₹110L budget')",
             label_visibility="collapsed",
             key="ai_prompt_input"
         )
     with c_btn:
         ai_submit_btn = st.button("✨ Synthesize", type="primary", use_container_width=True)
-    st.markdown('</div></div>', unsafe_allow_html=True)
 
     # Architectural Preset Chips with Curated Interior Styles
     p_col1, p_col2, p_col3, p_col4 = st.columns(4)
@@ -113,8 +117,8 @@ def main():
             st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with Modern Minimalist interiors and car parking"
             st.rerun()
     with p_col3:
-        if st.button("🏷️ 40×60 North 4BHK Teak & Brass", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with Neo-Vedic Teak & Brass interiors and pooja room"
+        if st.button("🏷️ 40×60 North 4BHK (Pool + Theater)", use_container_width=True):
+            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with pool, theater, parking, and Neo-Vedic Teak & Brass interiors at ₹110L budget"
             st.rerun()
     with p_col4:
         if st.button("🏷️ 35×55 West Contemporary", use_container_width=True):
@@ -131,8 +135,13 @@ def main():
                 "unit": "Feet" if parsed.unit == UnitType.FEET else "Meters",
                 "facing": parsed.facing.value,
                 "bhk": parsed.target_bhk,
+                "bathrooms": getattr(parsed, "target_bathrooms", min(parsed.target_bhk, 4)),
                 "floors": parsed.floors,
+                "budget_lakhs": getattr(parsed, "target_budget_lakhs", 65.0),
                 "parking": parsed.include_parking,
+                "swimming_pool": getattr(parsed, "include_swimming_pool", False),
+                "home_theater": getattr(parsed, "include_home_theater", False),
+                "pooja_room": getattr(parsed, "include_pooja_room", True),
                 "tier": parsed.budget_tier,
                 "style": getattr(parsed, "interior_style", DEFAULT_STYLE)
             }
@@ -146,33 +155,34 @@ def main():
             )
             st.rerun()
 
-    # Sidebar: CAD Parameter Inspector
+    # -------------------------------------------------------------------------
+    # MAIN PAGE: PROJECT BRIEF & BUDGET CONFIGURATOR PANEL
+    # -------------------------------------------------------------------------
     params = st.session_state.plot_params
-    with st.sidebar:
-        st.markdown("## 📐 CAD PARAMETERS")
 
-        unit_idx = 0 if params.get("unit") == "Feet" else 1
-        unit_str = st.radio("Measurement Unit", ["Feet", "Meters"], index=unit_idx, horizontal=True)
-        unit = UnitType.FEET if unit_str == "Feet" else UnitType.METERS
+    st.markdown("""
+    <div style="background: rgba(244, 242, 237, 0.035); border: 1px solid rgba(244, 242, 237, 0.08); border-radius: 12px; padding: 14px 18px 8px 18px; backdrop-filter: blur(14px); margin: 16px 0 12px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(244, 242, 237, 0.08); padding-bottom: 6px; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.15rem;">📋</span>
+                <span style="font-family: 'Syne', sans-serif; font-size: 1.02rem; font-weight: 800; color: #F4F2ED; letter-spacing: -0.02em;">PROJECT BRIEF & BUDGET CONFIGURATOR</span>
+            </div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #E5A93C;">
+                Vedic Spatial Program • Auto-Calibrated Amenities
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-        col1, col2 = st.columns(2)
-        with col1:
-            plot_w = st.number_input(
-                f"Width ({unit_str})",
-                min_value=15.0 if unit == UnitType.FEET else 4.5,
-                max_value=200.0,
-                value=float(params.get("width", 30.0)),
-                step=1.0
-            )
-        with col2:
-            plot_l = st.number_input(
-                f"Length ({unit_str})",
-                min_value=20.0 if unit == UnitType.FEET else 6.0,
-                max_value=300.0,
-                value=float(params.get("length", 50.0)),
-                step=1.0
-            )
-
+    r1_c1, r1_c2, r1_c3, r1_c4 = st.columns([1.1, 1.3, 1.3, 2.3])
+    with r1_c1:
+        unit_choice = st.radio("Unit", ["Feet", "Meters"], index=0 if params.get("unit") == "Feet" else 1, horizontal=True, key="brief_unit")
+        active_unit = UnitType.FEET if unit_choice == "Feet" else UnitType.METERS
+    with r1_c2:
+        brief_w = st.number_input(f"Width ({unit_choice})", min_value=15.0 if active_unit == UnitType.FEET else 4.5, max_value=250.0, value=float(params.get("width", 30.0)), step=1.0, key="brief_w")
+    with r1_c3:
+        brief_l = st.number_input(f"Length ({unit_choice})", min_value=20.0 if active_unit == UnitType.FEET else 6.0, max_value=350.0, value=float(params.get("length", 50.0)), step=1.0, key="brief_l")
+    with r1_c4:
         facing_opts = [
             CompassDirection.NORTH.value,
             CompassDirection.EAST.value,
@@ -184,66 +194,187 @@ def main():
             CompassDirection.SOUTH_WEST.value,
         ]
         curr_facing = params.get("facing", CompassDirection.NORTH.value)
-        facing_idx = facing_opts.index(curr_facing) if curr_facing in facing_opts else 0
-        facing_val = st.selectbox("Plot Facing (Road Direction)", facing_opts, index=facing_idx)
+        brief_facing = st.selectbox("Plot Facing (Road Direction)", facing_opts, index=facing_opts.index(curr_facing) if curr_facing in facing_opts else 0, key="brief_facing")
+
+    r2_c1, r2_c2, r2_c3, r2_c4 = st.columns([1.2, 1.2, 1.3, 2.3])
+    with r2_c1:
+        brief_bhk = st.slider("Bedrooms", 1, 6, min(6, max(1, int(params.get("bhk", 3)))), format="%d BHK", key="brief_bhk")
+    with r2_c2:
+        brief_baths = st.slider("Bathrooms", 1, 6, min(6, max(1, int(params.get("bathrooms", 3)))), format="%d Baths", key="brief_baths")
+    with r2_c3:
+        curr_f = int(params.get("floors", 2))
+        f_opts = [1, 2, 3]
+        brief_floors = st.selectbox("Floors", f_opts, index=f_opts.index(curr_f) if curr_f in f_opts else 1, format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground)'}", key="brief_floors")
+    with r2_c4:
+        curr_b = float(params.get("budget_lakhs", 65.0))
+        brief_budget = st.slider("Target Budget (₹ Lakhs)", 15.0, 250.0, curr_b, step=2.5, format="₹ %.1f L", key="brief_budget")
+        if brief_budget < 40.0:
+            st.caption("🏷️ **Economy Spec** (Standard Masonry & Basic Finishes)")
+            inferred_tier = "Economy"
+        elif brief_budget <= 85.0:
+            st.caption("🏷️ **Standard Spec** (Vitrified Tiles & Branded Fittings)")
+            inferred_tier = "Standard"
+        else:
+            st.caption("🏷️ **Luxury Spec** (Teak, Travertine & Premium Home Automation)")
+            inferred_tier = "Premium"
+
+    st.markdown("<div style='font-family: JetBrains Mono, monospace; font-size: 0.70rem; color: #8E95A2; text-transform: uppercase; margin-top: 4px; margin-bottom: 6px;'>Budget-Calibrated Smart Amenities</div>", unsafe_allow_html=True)
+    am_c1, am_c2, am_c3, am_c4 = st.columns(4)
+    with am_c1:
+        brief_parking = st.checkbox(f"🚗 Car Parking ({'✓ Active' if brief_budget >= 25 else '≥ ₹25L'})", value=bool(params.get("parking", True)), key="brief_park")
+    with am_c2:
+        brief_pool = st.checkbox(f"🏊 Swimming Pool ({'✓ Active' if brief_budget >= 60 else '≥ ₹60L'})", value=bool(params.get("swimming_pool", False)), key="brief_pool")
+    with am_c3:
+        brief_theater = st.checkbox(f"🎬 Home Theater ({'✓ Active' if brief_budget >= 90 else '≥ ₹90L'})", value=bool(params.get("home_theater", False)), key="brief_theater")
+    with am_c4:
+        brief_puja = st.checkbox("🕉️ Sacred Pooja Room", value=bool(params.get("pooja_room", True)), key="brief_puja")
+
+    btn_row_c1, btn_row_c2 = st.columns([3.5, 1.5])
+    with btn_row_c2:
+        apply_config_btn = st.button("🚀 Synthesize Blueprint", type="primary", use_container_width=True, key="brief_apply_btn")
+
+    if apply_config_btn:
+        st.session_state.plot_params = {
+            "width": brief_w,
+            "length": brief_l,
+            "unit": unit_choice,
+            "facing": brief_facing,
+            "bhk": brief_bhk,
+            "bathrooms": brief_baths,
+            "floors": brief_floors,
+            "budget_lakhs": brief_budget,
+            "parking": brief_parking,
+            "swimming_pool": brief_pool,
+            "home_theater": brief_theater,
+            "pooja_room": brief_puja,
+            "tier": inferred_tier,
+            "style": params.get("style", DEFAULT_STYLE)
+        }
+        plot_input = PlotInput(
+            plot_width=brief_w,
+            plot_length=brief_l,
+            unit=active_unit,
+            facing=CompassDirection(brief_facing),
+            target_bhk=brief_bhk,
+            target_bathrooms=brief_baths,
+            target_budget_lakhs=brief_budget,
+            floors=brief_floors,
+            include_parking=brief_parking,
+            include_swimming_pool=brief_pool,
+            include_home_theater=brief_theater,
+            include_pooja_room=brief_puja,
+            budget_tier=inferred_tier,
+            interior_style=params.get("style", DEFAULT_STYLE)
+        )
+        with st.spinner("Synthesizing Vastu energy flow and optimizing spatial layout..."):
+            st.session_state.floorplan = generate_vastu_layout(plot_input)
+            st.session_state.last_opt_report = None
+            st.session_state.last_opt_explanation = None
+        st.rerun()
+
+    # Sidebar: CAD Parameter Inspector
+    with st.sidebar:
+        st.markdown("## 📐 CAD PARAMETERS")
+
+        s_unit_idx = 0 if params.get("unit") == "Feet" else 1
+        s_unit_str = st.radio("Measurement Unit", ["Feet", "Meters"], index=s_unit_idx, horizontal=True, key="side_unit")
+        s_unit = UnitType.FEET if s_unit_str == "Feet" else UnitType.METERS
+
+        col1, col2 = st.columns(2)
+        with col1:
+            plot_w = st.number_input(
+                f"Width ({s_unit_str})",
+                min_value=15.0 if s_unit == UnitType.FEET else 4.5,
+                max_value=250.0,
+                value=float(params.get("width", 30.0)),
+                step=1.0,
+                key="side_w"
+            )
+        with col2:
+            plot_l = st.number_input(
+                f"Length ({s_unit_str})",
+                min_value=20.0 if s_unit == UnitType.FEET else 6.0,
+                max_value=350.0,
+                value=float(params.get("length", 50.0)),
+                step=1.0,
+                key="side_l"
+            )
+
+        s_curr_facing = params.get("facing", CompassDirection.NORTH.value)
+        s_facing_idx = facing_opts.index(s_curr_facing) if s_curr_facing in facing_opts else 0
+        facing_val = st.selectbox("Plot Facing (Road Direction)", facing_opts, index=s_facing_idx, key="side_facing")
         facing = CompassDirection(facing_val)
 
         target_bhk = st.slider(
             "Target Configuration",
             min_value=1,
-            max_value=5,
-            value=min(5, max(1, int(params.get("bhk", 3)))),
-            format="%d BHK"
+            max_value=6,
+            value=min(6, max(1, int(params.get("bhk", 3)))),
+            format="%d BHK",
+            key="side_bhk"
         )
         curr_floors = int(params.get("floors", 2))
         num_floors = st.selectbox(
             "Number of Floors / Storeys",
             [1, 2, 3],
             index=[1, 2, 3].index(curr_floors) if curr_floors in [1, 2, 3] else 1,
-            format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground Only)'}"
+            format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground Only)'}",
+            key="side_floors"
         )
-        include_parking = st.checkbox("Include Car Parking / Porch", value=bool(params.get("parking", True)))
+        include_parking = st.checkbox("Include Car Parking / Porch", value=bool(params.get("parking", True)), key="side_park")
+        include_pool_s = st.checkbox("Include Swimming Pool", value=bool(params.get("swimming_pool", False)), key="side_pool")
+        include_theater_s = st.checkbox("Include Home Movie Theater", value=bool(params.get("home_theater", False)), key="side_theater")
 
         tier_opts = ["Economy", "Standard", "Premium"]
         curr_tier = params.get("tier", "Standard")
         tier_idx = tier_opts.index(curr_tier) if curr_tier in tier_opts else 1
-        budget_tier = st.selectbox("Construction Finishing Tier", tier_opts, index=tier_idx)
+        budget_tier = st.selectbox("Construction Finishing Tier", tier_opts, index=tier_idx, key="side_tier")
 
         # Curated Interior Style Selector
         style_opts = get_available_styles()
         curr_style = params.get("style", DEFAULT_STYLE)
         style_idx = style_opts.index(curr_style) if curr_style in style_opts else 0
-        interior_style = st.selectbox("🎨 Interior Design Theme", style_opts, index=style_idx)
+        interior_style = st.selectbox("🎨 Interior Design Theme", style_opts, index=style_idx, key="side_style")
 
         with st.expander("🛠️ Advanced NBC Setbacks"):
-            override_setbacks = st.checkbox("Override Default NBC Setbacks")
-            front_sb = st.number_input("Front Setback (m)", min_value=0.0, value=2.5, step=0.5) if override_setbacks else None
-            rear_sb = st.number_input("Rear Setback (m)", min_value=0.0, value=1.5, step=0.5) if override_setbacks else None
-            side_sb = st.number_input("Side Setback (m)", min_value=0.0, value=1.2, step=0.2) if override_setbacks else None
+            override_setbacks = st.checkbox("Override Default NBC Setbacks", key="side_ovr_sb")
+            front_sb = st.number_input("Front Setback (m)", min_value=0.0, value=2.5, step=0.5, key="side_fsb") if override_setbacks else None
+            rear_sb = st.number_input("Rear Setback (m)", min_value=0.0, value=1.5, step=0.5, key="side_rsb") if override_setbacks else None
+            side_sb = st.number_input("Side Setback (m)", min_value=0.0, value=1.2, step=0.2, key="side_ssb") if override_setbacks else None
 
-        generate_btn = st.button("🚀 Re-synthesize Layout", type="primary", use_container_width=True)
+        generate_btn = st.button("🚀 Re-synthesize Layout", type="primary", use_container_width=True, key="side_gen_btn")
 
     # Handle manual sidebar regeneration
     if generate_btn:
         st.session_state.plot_params = {
             "width": plot_w,
             "length": plot_l,
-            "unit": unit_str,
+            "unit": s_unit_str,
             "facing": facing.value,
             "bhk": target_bhk,
+            "bathrooms": params.get("bathrooms", 3),
             "floors": num_floors,
+            "budget_lakhs": params.get("budget_lakhs", 65.0),
             "parking": include_parking,
+            "swimming_pool": include_pool_s,
+            "home_theater": include_theater_s,
+            "pooja_room": params.get("pooja_room", True),
             "tier": budget_tier,
             "style": interior_style
         }
         plot_input = PlotInput(
             plot_width=plot_w,
             plot_length=plot_l,
-            unit=unit,
+            unit=s_unit,
             facing=facing,
             target_bhk=target_bhk,
+            target_bathrooms=params.get("bathrooms", 3),
+            target_budget_lakhs=params.get("budget_lakhs", 65.0),
             floors=num_floors,
             include_parking=include_parking,
+            include_swimming_pool=include_pool_s,
+            include_home_theater=include_theater_s,
+            include_pooja_room=params.get("pooja_room", True),
             budget_tier=budget_tier,
             interior_style=interior_style,
             setback_front=front_sb,
@@ -255,23 +386,26 @@ def main():
             st.session_state.floorplan = generate_vastu_layout(plot_input)
             st.session_state.last_opt_report = None
             st.session_state.last_opt_explanation = None
+        st.rerun()
 
     # Ensure valid active floorplan
     if "floorplan" not in st.session_state or not hasattr(st.session_state.get("floorplan"), "num_floors"):
+        cur_u = UnitType.FEET if params.get("unit") == "Feet" else UnitType.METERS
         plot_input = PlotInput(
-            plot_width=plot_w,
-            plot_length=plot_l,
-            unit=unit,
-            facing=facing,
-            target_bhk=target_bhk,
-            floors=num_floors,
-            include_parking=include_parking,
-            budget_tier=budget_tier,
-            interior_style=interior_style,
-            setback_front=front_sb,
-            setback_rear=rear_sb,
-            setback_side_left=side_sb,
-            setback_side_right=side_sb
+            plot_width=float(params.get("width", 30.0)),
+            plot_length=float(params.get("length", 50.0)),
+            unit=cur_u,
+            facing=CompassDirection(params.get("facing", CompassDirection.NORTH.value)),
+            target_bhk=int(params.get("bhk", 3)),
+            target_bathrooms=int(params.get("bathrooms", 3)),
+            target_budget_lakhs=float(params.get("budget_lakhs", 65.0)),
+            floors=int(params.get("floors", 2)),
+            include_parking=bool(params.get("parking", True)),
+            include_swimming_pool=bool(params.get("swimming_pool", False)),
+            include_home_theater=bool(params.get("home_theater", False)),
+            include_pooja_room=bool(params.get("pooja_room", True)),
+            budget_tier=params.get("tier", "Standard"),
+            interior_style=params.get("style", DEFAULT_STYLE)
         )
         st.session_state.floorplan = generate_vastu_layout(plot_input)
 
@@ -284,6 +418,7 @@ def main():
 
     # Floating Spotlight Bento HUD Cards
     cost_str = floorplan.cost_breakdown.formatted_total_inr if floorplan.cost_breakdown else "N/A"
+    target_budget_str = f"₹ {floorplan.plot.target_budget_lakhs:.1f} Lakhs" if getattr(floorplan.plot, "target_budget_lakhs", None) else None
     render_hud_bento(
         vastu_score=floorplan.vastu_compliance_score,
         builtup_sqft=floorplan.total_builtup_area * 10.7639,
@@ -291,7 +426,8 @@ def main():
         coverage_pct=floorplan.ground_coverage_pct,
         cost_str=cost_str,
         tier=floorplan.plot.budget_tier,
-        n_floors=n_floors
+        n_floors=n_floors,
+        target_budget_str=target_budget_str
     )
 
     # SYNCHRONIZED SPLIT 2D CAD BLUEPRINT + 3D WEBGL STUDIO HERO STAGE
@@ -412,6 +548,39 @@ def main():
                 st.success(f"**Finishing & Fixtures (28%)**\n\n₹ {cb.finishing_cost_inr:,.0f}")
             with c_c3:
                 st.warning(f"**MEP & Electrical (20%)**\n\n₹ {cb.mep_cost_inr:,.0f}")
+
+            # Premium Architectural Amenities (Pool & Theater)
+            pool_cost = getattr(cb, "swimming_pool_cost_inr", 0.0)
+            theater_cost = getattr(cb, "home_theater_cost_inr", 0.0)
+            target_b_inr = getattr(cb, "target_budget_inr", 0.0)
+            var_b_inr = getattr(cb, "budget_variance_inr", 0.0)
+
+            if pool_cost > 0 or theater_cost > 0:
+                st.markdown("### 🏊 Premium Architectural Amenities (BOQ)")
+                am_cols = st.columns(2)
+                if pool_cost > 0:
+                    with am_cols[0]:
+                        st.info(f"**Vastu Swimming Pool & Filtration**\n\n₹ {pool_cost:,.0f} (Civil basin, coping deck & pumps)")
+                if theater_cost > 0:
+                    with am_cols[1]:
+                        st.info(f"**Acoustic Home Movie Theater**\n\n₹ {theater_cost:,.0f} (Tiered risers, soundproofing & 16:9 AV)")
+
+            # Budget Target & Variance Analysis
+            if target_b_inr > 0:
+                st.markdown("### 📊 Budget Target & Variance Analysis")
+                var_c1, var_c2, var_c3 = st.columns(3)
+                with var_c1:
+                    st.metric("Target Client Budget", f"₹ {target_b_inr/100000:.1f} Lakhs")
+                with var_c2:
+                    st.metric("Estimated Total Cost", cb.formatted_total_inr)
+                with var_c3:
+                    delta_lakhs = var_b_inr / 100000
+                    st.metric("Budget Delta", f"{'+' if delta_lakhs > 0 else ''}{delta_lakhs:.2f} L", delta_color="inverse" if delta_lakhs > 0 else "normal")
+                
+                if var_b_inr > 0:
+                    st.warning(f"⚠️ Construction estimate (₹ {cb.total_estimated_cost_inr/100000:.2f}L) exceeds target budget (₹ {target_b_inr/100000:.2f}L) by ₹ {var_b_inr/100000:.2f} Lakhs. Consider adjusting finishing tier or optimizing built-up area.")
+                else:
+                    st.success(f"✅ Construction estimate is within target budget with a ₹ {abs(var_b_inr)/100000:.2f} Lakhs contingency buffer.")
 
             # Optional Interior Furnishing Addition Toggle
             st.markdown("### 🛋️ Interior Design & Woodwork Furnishing Add-on")

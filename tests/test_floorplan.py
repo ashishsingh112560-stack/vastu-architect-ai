@@ -347,3 +347,54 @@ def test_blender_3d_house_generation(tmp_path):
     assert os.path.exists(blend_out) and os.path.getsize(blend_out) > 1000
 
 
+def test_amenities_and_budget_variance():
+    """Verify Swimming Pool in Ishanya, Home Theater in Varuna, and target budget calculations."""
+    plot = PlotInput(
+        plot_width=40,
+        plot_length=60,
+        unit=UnitType.FEET,
+        facing=CompassDirection.NORTH,
+        target_bhk=4,
+        floors=2,
+        include_parking=True,
+        include_swimming_pool=True,
+        include_home_theater=True,
+        target_budget_lakhs=110.0,
+        budget_tier="Premium"
+    )
+    plan = generate_vastu_layout(plot)
+    assert plan is not None
+    assert plan.num_floors == 2
+
+    # Check room allocations
+    f1_rooms = plan.get_rooms_for_floor(1)
+    f2_rooms = plan.get_rooms_for_floor(2)
+
+    pool_room = next((r for r in f1_rooms if r.room_type == RoomType.SWIMMING_POOL), None)
+    assert pool_room is not None, "Swimming Pool should be generated on Floor 1"
+    assert pool_room.zone == CompassDirection.NORTH_EAST, "Pool must be in sacred Ishanya (NE)"
+    assert pool_room.vastu_score == 100.0
+
+    theater_room = next((r for r in f2_rooms if r.room_type == RoomType.HOME_THEATER), None)
+    assert theater_room is not None, "Home Theater should be generated on Floor 2"
+    assert theater_room.zone in [CompassDirection.WEST, CompassDirection.NORTH_WEST]
+    assert theater_room.vastu_score == 100.0
+
+    # Geometric non-overlap checks on both floors
+    env = get_buildable_envelope(plot)
+    v1, e1 = validate_room_geometries(f1_rooms, env)
+    assert v1, f"Floor 1 geometry error with pool: {e1}"
+    v2, e2 = validate_room_geometries(f2_rooms, env)
+    assert v2, f"Floor 2 geometry error with theater: {e2}"
+
+    # Cost breakdown checks
+    cb = plan.cost_breakdown
+    assert cb is not None
+    assert cb.swimming_pool_cost_inr == 750000.0
+    assert cb.home_theater_cost_inr == 650000.0
+    assert cb.target_budget_inr == 11000000.0
+    assert cb.total_estimated_cost_inr > (750000.0 + 650000.0)
+    assert hasattr(cb, "budget_variance_inr")
+
+
+

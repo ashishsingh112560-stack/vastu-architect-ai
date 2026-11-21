@@ -161,20 +161,41 @@ def inject_custom_theme():
 
     /* Custom Streamlit Buttons */
     .stButton > button {{
-        background: linear-gradient(135deg, var(--color-primary), #B85317) !important;
+        background: rgba(244, 242, 237, 0.04) !important;
         color: var(--color-almost-white) !important;
         font-family: var(--font-ui) !important;
         font-weight: 600 !important;
         border-radius: 8px !important;
-        border: 1px solid rgba(244, 242, 237, 0.15) !important;
-        box-shadow: 0 4px 18px rgba(217, 107, 39, 0.3) !important;
-        transition: all 0.25s var(--ease-spring) !important;
+        border: 1px solid rgba(244, 242, 237, 0.12) !important;
+        box-shadow: none !important;
+        transition: all 0.22s var(--ease-spring) !important;
         padding: 0.55rem 1.25rem !important;
     }}
 
     .stButton > button:hover {{
-        background: linear-gradient(135deg, #E27936, var(--color-primary)) !important;
-        box-shadow: 0 6px 24px rgba(217, 107, 39, 0.55), 0 0 15px rgba(229, 169, 60, 0.35) !important;
+        background: rgba(217, 107, 39, 0.14) !important;
+        border-color: var(--color-primary) !important;
+        color: var(--color-accent) !important;
+        box-shadow: 0 4px 18px rgba(217, 107, 39, 0.25) !important;
+        transform: translateY(-1.5px) !important;
+    }}
+
+    /* Primary CTA Buttons: High-Contrast Bold Obsidian on Solid Terracotta */
+    .stButton > button[kind="primary"],
+    .stButton > button[data-testid="baseButton-primary"] {{
+        background: var(--color-primary) !important;
+        color: #090B0E !important;
+        font-weight: 800 !important;
+        border: 1px solid #E5A93C !important;
+        box-shadow: 0 4px 18px rgba(217, 107, 39, 0.45) !important;
+    }}
+
+    .stButton > button[kind="primary"]:hover,
+    .stButton > button[data-testid="baseButton-primary"]:hover {{
+        background: #E5A93C !important;
+        color: #090B0E !important;
+        border-color: #F4F2ED !important;
+        box-shadow: 0 6px 24px rgba(229, 169, 60, 0.55) !important;
         transform: translateY(-1.5px) !important;
     }}
 
@@ -296,7 +317,9 @@ def render_hud_bento(
     coverage_pct: float,
     cost_str: str,
     tier: str,
-    n_floors: int = 1
+    n_floors: int = 1,
+    target_budget_str: Optional[str] = None,
+    budget_variance_str: Optional[str] = None
 ):
     """
     Renders 4 floating Spotlight Bento HUD Cards featuring radial cursor-tracking spotlight
@@ -305,6 +328,8 @@ def render_hud_bento(
     vastu_label = "Optimal Harmony" if vastu_score >= 85 else ("Acceptable" if vastu_score >= 70 else "Vedic Conflict")
     vastu_color = "#E5A93C" if vastu_score >= 85 else ("#D96B27" if vastu_score >= 70 else "#8E95A2")
     
+    budget_sub = f"""<div class="bento-meta" style="color: #E5A93C; margin-bottom: 4px;">Target: {target_budget_str}</div>""" if target_budget_str else ""
+
     html = textwrap.dedent(f"""
 <div id="bento-hud-container" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px;">
     <!-- Card 1: Vastu Harmony -->
@@ -358,6 +383,7 @@ def render_hud_bento(
         <div class="bento-value" style="color: #F4F2ED;">
             {cost_str}
         </div>
+        {budget_sub}
         <div class="bento-badge" style="background: rgba(217, 107, 39, 0.15); color: #D96B27; border: 1px solid rgba(217, 107, 39, 0.35);">
             Tier: {tier} Finishes
         </div>

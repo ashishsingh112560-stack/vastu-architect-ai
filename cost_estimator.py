@@ -7,7 +7,7 @@ Estimates civil, finishing, MEP, and material quantities in INR.
 from __future__ import annotations
 import json
 import os
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from models.house_schema import CostBreakdown
 
 
@@ -23,18 +23,29 @@ def _load_standards() -> Dict[str, Any]:
 STANDARDS = _load_standards()
 
 
-def estimate_construction_cost(built_up_area_sqm: float, tier: str = "Standard") -> CostBreakdown:
+def estimate_construction_cost(
+    built_up_area_sqm: float,
+    tier: str = "Standard",
+    include_pool: bool = False,
+    include_theater: bool = False,
+    target_budget_lakhs: Optional[float] = None
+) -> CostBreakdown:
     """
     Computes preliminary construction budget and material estimates based on built-up area.
     Supported tiers: 'Economy', 'Standard', 'Premium'
     """
+    from typing import Optional
     cost_data = STANDARDS.get("cost_rates_inr", {})
     tiers = cost_data.get("tiers", {})
     tier_info = tiers.get(tier, tiers.get("Standard", {"rate_per_sqft": 2150}))
 
     rate_per_sqft = float(tier_info.get("rate_per_sqft", 2150))
     built_up_sqft = round(built_up_area_sqm * 10.7639, 2)
-    total_cost = round(built_up_sqft * rate_per_sqft, 2)
+    base_structure_cost = round(built_up_sqft * rate_per_sqft, 2)
+
+    pool_cost = 750000.0 if include_pool else 0.0
+    theater_cost = 650000.0 if include_theater else 0.0
+    total_cost = base_structure_cost + pool_cost + theater_cost
 
     splits = cost_data.get("cost_component_split", {
         "civil_structure_pct": 52.0,
@@ -42,9 +53,9 @@ def estimate_construction_cost(built_up_area_sqm: float, tier: str = "Standard")
         "mep_electrical_plumbing_pct": 20.0
     })
 
-    civil_cost = round(total_cost * (splits["civil_structure_pct"] / 100.0), 2)
-    finishing_cost = round(total_cost * (splits["finishing_architectural_pct"] / 100.0), 2)
-    mep_cost = round(total_cost * (splits["mep_electrical_plumbing_pct"] / 100.0), 2)
+    civil_cost = round(base_structure_cost * (splits["civil_structure_pct"] / 100.0) + (pool_cost * 0.65), 2)
+    finishing_cost = round(base_structure_cost * (splits["finishing_architectural_pct"] / 100.0) + (theater_cost * 0.70) + (pool_cost * 0.20), 2)
+    mep_cost = round(base_structure_cost * (splits["mep_electrical_plumbing_pct"] / 100.0) + (theater_cost * 0.30) + (pool_cost * 0.15), 2)
 
     coeffs = cost_data.get("material_coefficients_per_sqft", {
         "cement_bags": 0.42,
@@ -62,6 +73,9 @@ def estimate_construction_cost(built_up_area_sqm: float, tier: str = "Standard")
     bricks_count = int(round(built_up_sqft * coeffs["bricks_count"]))
     labor_cost = round(civil_cost * (coeffs["labor_pct_of_civil"] / 100.0), 2)
 
+    target_budget_inr = round(float(target_budget_lakhs) * 100000.0, 2) if target_budget_lakhs is not None else 0.0
+    budget_variance_inr = round(total_cost - target_budget_inr, 2) if target_budget_inr > 0 else 0.0
+
     return CostBreakdown(
         built_up_area_sqm=round(built_up_area_sqm, 2),
         built_up_area_sqft=built_up_sqft,
@@ -75,7 +89,11 @@ def estimate_construction_cost(built_up_area_sqm: float, tier: str = "Standard")
         steel_kg=steel_kg,
         sand_cft=sand_cft,
         aggregate_cft=aggregate_cft,
-        bricks_count=bricks_count
+        bricks_count=bricks_count,
+        swimming_pool_cost_inr=pool_cost,
+        home_theater_cost_inr=theater_cost,
+        target_budget_inr=target_budget_inr,
+        budget_variance_inr=budget_variance_inr
     )
 
 

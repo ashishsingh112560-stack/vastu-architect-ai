@@ -183,6 +183,11 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
         floors = max(1, min(3, floors))
 
         parking = bool(d.get("parking") if "parking" in d else d.get("include_parking", False))
+        pool = bool(d.get("include_swimming_pool", False) or d.get("pool", False))
+        theater = bool(d.get("include_home_theater", False) or d.get("theater", False))
+        puja = bool(d.get("include_pooja_room", True) if "include_pooja_room" in d else d.get("pooja_room", True))
+        budget_lakhs = float(d.get("target_budget_lakhs", 65.0))
+        baths = int(d.get("bathrooms") or d.get("target_bathrooms") or min(bhk, 4))
 
         tier_raw = str(d.get("budget_tier", "Standard")).capitalize()
         tier = tier_raw if tier_raw in ["Economy", "Standard", "Premium"] else "Standard"
@@ -198,8 +203,13 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
             unit=unit,
             facing=facing,
             target_bhk=bhk,
+            target_bathrooms=baths,
+            target_budget_lakhs=budget_lakhs,
             floors=floors,
             include_parking=parking,
+            include_swimming_pool=pool,
+            include_home_theater=theater,
+            include_pooja_room=puja,
             budget_tier=tier,
             interior_style=style
         )
@@ -258,11 +268,35 @@ def _parse_heuristic(prompt: str) -> PlotInput:
     # Parking Detection
     has_parking = "parking" in text or "car" in text or "garage" in text or "porch" in text
 
+    # Smart Amenities: Pool, Theater, Pooja
+    has_pool = "pool" in text or "swimming" in text
+    has_theater = "theater" in text or "theatre" in text or "cinema" in text or "movie" in text
+    has_puja = ("pooja" in text or "puja" in text or "mandir" in text) or not ("no pooja" in text or "without pooja" in text)
+
+    # Budget Extraction
+    target_budget = 65.0
+    cr_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:cr|crore)", text)
+    lakh_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lakhs|lac|l\b)", text)
+    if cr_match:
+        target_budget = float(cr_match.group(1)) * 100.0
+    elif lakh_match:
+        target_budget = float(lakh_match.group(1))
+    elif has_pool or has_theater:
+        target_budget = 110.0
+
+    # Auto-enable amenities based on budget thresholds
+    if target_budget >= 25.0 and not has_parking:
+        has_parking = True
+    if target_budget >= 60.0 and "pool" in text:
+        has_pool = True
+    if target_budget >= 90.0 and ("theater" in text or "theatre" in text or "cinema" in text or "movie" in text):
+        has_theater = True
+
     # Budget Tier
     tier = "Standard"
-    if "luxury" in text or "premium" in text:
+    if "luxury" in text or "premium" in text or target_budget > 85.0:
         tier = "Premium"
-    elif "economy" in text or "budget" in text or "low cost" in text:
+    elif "economy" in text or "budget" in text or "low cost" in text or target_budget < 40.0:
         tier = "Economy"
 
     # Interior Style Detection
@@ -282,8 +316,13 @@ def _parse_heuristic(prompt: str) -> PlotInput:
         unit=unit,
         facing=facing,
         target_bhk=bhk,
+        target_bathrooms=min(bhk, 4),
+        target_budget_lakhs=target_budget,
         floors=floors,
         include_parking=has_parking,
+        include_swimming_pool=has_pool,
+        include_home_theater=has_theater,
+        include_pooja_room=has_puja,
         budget_tier=tier,
         interior_style=interior_style
     )

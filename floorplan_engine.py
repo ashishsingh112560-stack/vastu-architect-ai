@@ -204,28 +204,69 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             floor=1,
             zone=CompassDirection.NORTH_WEST
         ))
-        rooms.append(Room(
-            id="rm_g_liv",
-            name="Living Room",
-            room_type=RoomType.LIVING_ROOM,
-            x=env_min_x + c_w1,
-            y=env_min_y + r_l_s,
-            width=c_w2,
-            length=r_l_n,
-            floor=1,
-            zone=CompassDirection.NORTH
-        ))
-        rooms.append(Room(
-            id="rm_g_din",
-            name="Dining Area",
-            room_type=RoomType.DINING_ROOM,
-            x=env_min_x + c_w1 + c_w2,
-            y=env_min_y + r_l_s,
-            width=c_w3 - puja_w,
-            length=r_l_n,
-            floor=1,
-            zone=CompassDirection.EAST
-        ))
+        
+        if plot.include_swimming_pool:
+            liv_w = round(c_w2 * 0.55, 2)
+            din_w = round(c_w2 - liv_w, 2)
+            pool_w = round(c_w3 - puja_w, 2)
+            rooms.append(Room(
+                id="rm_g_liv",
+                name="Living Room",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=liv_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            rooms.append(Room(
+                id="rm_g_din",
+                name="Dining Area",
+                room_type=RoomType.DINING_ROOM,
+                x=env_min_x + c_w1 + liv_w,
+                y=env_min_y + r_l_s,
+                width=din_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            rooms.append(Room(
+                id="rm_g_pool",
+                name="Swimming Pool & Deck",
+                room_type=RoomType.SWIMMING_POOL,
+                x=env_min_x + c_w1 + c_w2,
+                y=env_min_y + r_l_s,
+                width=pool_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH_EAST,
+                vastu_score=100.0,
+                vastu_remarks="Sacred Jal Tattva placement in North-East (Ishanya) corner."
+            ))
+        else:
+            rooms.append(Room(
+                id="rm_g_liv",
+                name="Living Room",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            rooms.append(Room(
+                id="rm_g_din",
+                name="Dining Area",
+                room_type=RoomType.DINING_ROOM,
+                x=env_min_x + c_w1 + c_w2,
+                y=env_min_y + r_l_s,
+                width=c_w3 - puja_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.EAST
+            ))
         rooms.append(Room(
             id="rm_g_puja",
             name="Puja Room",
@@ -286,28 +327,55 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             floor=2,
             zone=CompassDirection.NORTH_WEST
         ))
-        rooms.append(Room(
-            id="rm_f2_bed2",
-            name="Children's Bedroom 2",
-            room_type=RoomType.BEDROOM,
-            x=env_min_x + f2_bath_w,
-            y=env_min_y + r_l_s,
-            width=f2_bed2_w,
-            length=r_l_n,
-            floor=2,
-            zone=CompassDirection.NORTH_WEST
-        ))
-        rooms.append(Room(
-            id="rm_f2_lounge",
-            name="Family Lounge",
-            room_type=RoomType.LIVING_ROOM,
-            x=env_min_x + c_w1,
-            y=env_min_y + r_l_s,
-            width=c_w2,
-            length=r_l_n,
-            floor=2,
-            zone=CompassDirection.NORTH
-        ))
+
+        if plot.include_home_theater:
+            rooms.append(Room(
+                id="rm_f2_theater",
+                name="Acoustic Home Theater",
+                room_type=RoomType.HOME_THEATER,
+                x=env_min_x + f2_bath_w,
+                y=env_min_y + r_l_s,
+                width=f2_bed2_w,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH_WEST,
+                vastu_score=100.0,
+                vastu_remarks="Varuna/Vayu acoustic entertainment sanctuary with tiered seating."
+            ))
+            rooms.append(Room(
+                id="rm_f2_bed2",
+                name="Children's Bedroom 2",
+                room_type=RoomType.BEDROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH
+            ))
+        else:
+            rooms.append(Room(
+                id="rm_f2_bed2",
+                name="Children's Bedroom 2",
+                room_type=RoomType.BEDROOM,
+                x=env_min_x + f2_bath_w,
+                y=env_min_y + r_l_s,
+                width=f2_bed2_w,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH_WEST
+            ))
+            rooms.append(Room(
+                id="rm_f2_lounge",
+                name="Family Lounge",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH
+            ))
         rooms.append(Room(
             id="rm_f2_balcony",
             name="Balcony & Terrace",
@@ -644,17 +712,32 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 floor=1,
                 zone=CompassDirection.NORTH
             ))
-            rooms.append(Room(
-                id="rm_bed3",
-                name="Bedroom 3",
-                room_type=RoomType.BEDROOM,
-                x=env_min_x + c_w1 + c_w2,
-                y=env_min_y + r_l_s,
-                width=c_w3 - puja_w,
-                length=r_l_n,
-                floor=1,
-                zone=CompassDirection.EAST
-            ))
+            if plot.include_swimming_pool:
+                rooms.append(Room(
+                    id="rm_pool",
+                    name="Swimming Pool & Deck",
+                    room_type=RoomType.SWIMMING_POOL,
+                    x=env_min_x + c_w1 + c_w2,
+                    y=env_min_y + r_l_s,
+                    width=c_w3 - puja_w,
+                    length=r_l_n,
+                    floor=1,
+                    zone=CompassDirection.NORTH_EAST,
+                    vastu_score=100.0,
+                    vastu_remarks="Sacred Jal Tattva placement in North-East (Ishanya) corner."
+                ))
+            else:
+                rooms.append(Room(
+                    id="rm_bed3",
+                    name="Bedroom 3",
+                    room_type=RoomType.BEDROOM,
+                    x=env_min_x + c_w1 + c_w2,
+                    y=env_min_y + r_l_s,
+                    width=c_w3 - puja_w,
+                    length=r_l_n,
+                    floor=1,
+                    zone=CompassDirection.EAST
+                ))
             rooms.append(Room(
                 id="rm_puja",
                 name="Puja Room",
@@ -784,7 +867,13 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
     nbc_audit = evaluate_nbc_compliance(plot, rooms, builtup)
 
     # Cost Estimation
-    cost = estimate_construction_cost(builtup, plot.budget_tier)
+    cost = estimate_construction_cost(
+        builtup,
+        plot.budget_tier,
+        include_pool=plot.include_swimming_pool,
+        include_theater=plot.include_home_theater,
+        target_budget_lakhs=plot.target_budget_lakhs
+    )
 
     floor_desc = f"{num_floors}-Storey" if num_floors > 1 else "Ground Floor"
     plan = FloorPlan(
@@ -869,28 +958,69 @@ def optimize_floorplan_vastu(floorplan: FloorPlan) -> Tuple[FloorPlan, Dict[str,
             floor=1,
             zone=CompassDirection.NORTH_WEST
         ))
-        optimized_rooms.append(Room(
-            id="rm_g_liv",
-            name="Living Room",
-            room_type=RoomType.LIVING_ROOM,
-            x=env_min_x + c_w1,
-            y=env_min_y + r_l_s,
-            width=c_w2,
-            length=r_l_n,
-            floor=1,
-            zone=CompassDirection.NORTH
-        ))
-        optimized_rooms.append(Room(
-            id="rm_g_din",
-            name="Dining Area",
-            room_type=RoomType.DINING_ROOM,
-            x=env_min_x + c_w1 + c_w2,
-            y=env_min_y + r_l_s,
-            width=c_w3 - puja_w,
-            length=r_l_n,
-            floor=1,
-            zone=CompassDirection.EAST
-        ))
+        if plot.include_swimming_pool:
+            liv_w = round(c_w2 * 0.55, 2)
+            din_w = round(c_w2 - liv_w, 2)
+            pool_w = round(c_w3 - puja_w, 2)
+            optimized_rooms.append(Room(
+                id="rm_g_liv",
+                name="Living Room",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=liv_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            optimized_rooms.append(Room(
+                id="rm_g_din",
+                name="Dining Area",
+                room_type=RoomType.DINING_ROOM,
+                x=env_min_x + c_w1 + liv_w,
+                y=env_min_y + r_l_s,
+                width=din_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            optimized_rooms.append(Room(
+                id="rm_g_pool",
+                name="Swimming Pool & Deck",
+                room_type=RoomType.SWIMMING_POOL,
+                x=env_min_x + c_w1 + c_w2,
+                y=env_min_y + r_l_s,
+                width=pool_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH_EAST,
+                vastu_score=100.0,
+                vastu_remarks="Sacred Jal Tattva placement in North-East (Ishanya) corner."
+            ))
+            optimizations.append("Constructed Vastu Swimming Pool in Ishanya (North-East) corner for prosperity and health (Score: 100).")
+        else:
+            optimized_rooms.append(Room(
+                id="rm_g_liv",
+                name="Living Room",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.NORTH
+            ))
+            optimized_rooms.append(Room(
+                id="rm_g_din",
+                name="Dining Area",
+                room_type=RoomType.DINING_ROOM,
+                x=env_min_x + c_w1 + c_w2,
+                y=env_min_y + r_l_s,
+                width=c_w3 - puja_w,
+                length=r_l_n,
+                floor=1,
+                zone=CompassDirection.EAST
+            ))
         optimized_rooms.append(Room(
             id="rm_g_puja",
             name="Puja Room",
@@ -952,28 +1082,55 @@ def optimize_floorplan_vastu(floorplan: FloorPlan) -> Tuple[FloorPlan, Dict[str,
             floor=2,
             zone=CompassDirection.NORTH_WEST
         ))
-        optimized_rooms.append(Room(
-            id="rm_f2_bed2",
-            name="Children's Bedroom 2",
-            room_type=RoomType.BEDROOM,
-            x=env_min_x + f2_bath_w,
-            y=env_min_y + r_l_s,
-            width=f2_bed2_w,
-            length=r_l_n,
-            floor=2,
-            zone=CompassDirection.NORTH_WEST
-        ))
-        optimized_rooms.append(Room(
-            id="rm_f2_lounge",
-            name="Family Lounge",
-            room_type=RoomType.LIVING_ROOM,
-            x=env_min_x + c_w1,
-            y=env_min_y + r_l_s,
-            width=c_w2,
-            length=r_l_n,
-            floor=2,
-            zone=CompassDirection.NORTH
-        ))
+        if plot.include_home_theater:
+            optimized_rooms.append(Room(
+                id="rm_f2_theater",
+                name="Acoustic Home Theater",
+                room_type=RoomType.HOME_THEATER,
+                x=env_min_x + f2_bath_w,
+                y=env_min_y + r_l_s,
+                width=f2_bed2_w,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH_WEST,
+                vastu_score=100.0,
+                vastu_remarks="Varuna/Vayu acoustic entertainment sanctuary with tiered seating."
+            ))
+            optimized_rooms.append(Room(
+                id="rm_f2_bed2",
+                name="Children's Bedroom 2",
+                room_type=RoomType.BEDROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH
+            ))
+            optimizations.append("Integrated Acoustic Home Theater in Varuna/Vayu (West) zone with tiered seating (Score: 100).")
+        else:
+            optimized_rooms.append(Room(
+                id="rm_f2_bed2",
+                name="Children's Bedroom 2",
+                room_type=RoomType.BEDROOM,
+                x=env_min_x + f2_bath_w,
+                y=env_min_y + r_l_s,
+                width=f2_bed2_w,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH_WEST
+            ))
+            optimized_rooms.append(Room(
+                id="rm_f2_lounge",
+                name="Family Lounge",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + c_w1,
+                y=env_min_y + r_l_s,
+                width=c_w2,
+                length=r_l_n,
+                floor=2,
+                zone=CompassDirection.NORTH
+            ))
         optimized_rooms.append(Room(
             id="rm_f2_balcony",
             name="Balcony & Terrace",
@@ -1140,7 +1297,13 @@ def optimize_floorplan_vastu(floorplan: FloorPlan) -> Tuple[FloorPlan, Dict[str,
     carpet = sum(r.area_sqm for r in optimized_rooms)
     builtup = round(carpet * 1.18, 2)
     nbc_audit = evaluate_nbc_compliance(plot, optimized_rooms, builtup)
-    cost = estimate_construction_cost(builtup, plot.budget_tier)
+    cost = estimate_construction_cost(
+        builtup,
+        plot.budget_tier,
+        include_pool=plot.include_swimming_pool,
+        include_theater=plot.include_home_theater,
+        target_budget_lakhs=plot.target_budget_lakhs
+    )
 
     opt_plan = FloorPlan(
         id=f"{floorplan.id}_opt",
