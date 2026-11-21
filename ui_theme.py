@@ -104,9 +104,36 @@ def inject_custom_theme():
         font-weight: 600 !important;
     }}
 
-    p, span, label, .text-secondary {{
+    p, 
+    span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons):not([class*="icon"]):not([data-testid*="Icon"]), 
+    label, 
+    .text-secondary {{
         font-family: var(--font-ui) !important;
         color: var(--color-secondary-text) !important;
+    }}
+
+    /* Preserve Streamlit Material Symbols Icon Fonts */
+    [data-testid="stIconMaterial"],
+    .material-symbols-rounded,
+    .material-icons,
+    [data-testid="stExpanderToggleIcon"],
+    [data-testid="stExpander"] summary span,
+    span[class*="icon"],
+    span[data-testid*="Icon"],
+    i[class*="icon"] {{
+        font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+        font-weight: normal !important;
+        font-style: normal !important;
+        font-size: 1.25rem !important;
+        line-height: 1 !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+        display: inline-block !important;
+        white-space: nowrap !important;
+        word-wrap: normal !important;
+        direction: ltr !important;
+        -webkit-font-feature-settings: 'liga' !important;
+        -webkit-font-smoothing: antialiased !important;
     }}
 
     /* Technical Numbers & Metrics in JetBrains Mono */

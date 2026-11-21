@@ -229,42 +229,42 @@ def render_interactive_3d_viewer(
 
         .svg-room-polygon:hover {{
             stroke: #D96B27 !important;
-            stroke-width: 2.2px !important;
-            filter: drop-shadow(0 0 8px rgba(217, 107, 39, 0.7));
+            stroke-width: 0.18 !important;
+            filter: drop-shadow(0 0 6px rgba(217, 107, 39, 0.7));
         }}
 
         .svg-room-polygon.selected {{
             stroke: #E5A93C !important;
-            stroke-width: 3.0px !important;
-            filter: drop-shadow(0 0 12px rgba(229, 169, 60, 0.9));
+            stroke-width: 0.24 !important;
+            filter: drop-shadow(0 0 10px rgba(229, 169, 60, 0.9));
         }}
 
         .svg-room-text {{
             font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 10px;
             font-weight: 700;
             fill: #F4F2ED;
             pointer-events: none;
             text-anchor: middle;
-            letter-spacing: 0.02em;
+            dominant-baseline: middle;
+            letter-spacing: 0.01em;
         }}
 
         .svg-room-dim {{
             font-family: 'JetBrains Mono', monospace;
-            font-size: 8px;
             font-weight: 500;
             fill: #8E95A2;
             pointer-events: none;
             text-anchor: middle;
+            dominant-baseline: middle;
         }}
 
         .svg-room-vastu {{
             font-family: 'JetBrains Mono', monospace;
-            font-size: 7.5px;
             font-weight: 600;
             fill: #E5A93C;
             pointer-events: none;
             text-anchor: middle;
+            dominant-baseline: middle;
         }}
 
         .cad-footer {{
@@ -770,10 +770,10 @@ def render_interactive_3d_viewer(
                 poly.setAttribute('y', ry);
                 poly.setAttribute('width', rw);
                 poly.setAttribute('height', rl);
-                poly.setAttribute('rx', '0.15');
+                poly.setAttribute('rx', '0.12');
                 poly.setAttribute('fill', getVastuFill(r.zone));
-                poly.setAttribute('stroke', selectedRoomId === r.id ? '#E5A93C' : 'rgba(244, 242, 237, 0.25)');
-                poly.setAttribute('stroke-width', selectedRoomId === r.id ? '0.22' : '0.10');
+                poly.setAttribute('stroke', selectedRoomId === r.id ? '#E5A93C' : 'rgba(244, 242, 237, 0.22)');
+                poly.setAttribute('stroke-width', selectedRoomId === r.id ? '0.24' : '0.12');
 
                 poly.addEventListener('click', (e) => {{
                     e.stopPropagation();
@@ -789,22 +789,38 @@ def render_interactive_3d_viewer(
 
                 poly.addEventListener('mouseleave', () => {{
                     if (selectedRoomId !== r.id) {{
-                        poly.setAttribute('stroke', 'rgba(244, 242, 237, 0.25)');
-                        poly.setAttribute('stroke-width', '0.10');
+                        poly.setAttribute('stroke', 'rgba(244, 242, 237, 0.22)');
+                        poly.setAttribute('stroke-width', '0.12');
                     }}
                 }});
 
                 svg.appendChild(poly);
 
-                // Room Name
+                // Proportional CAD Text Sizing
                 const cx = rx + rw / 2;
                 const cy = ry + rl / 2;
 
+                const titleSize = Math.max(0.24, Math.min(rw * 0.14, rl * 0.14, 0.55));
+                const dimSize = titleSize * 0.72;
+                const vastuSize = titleSize * 0.65;
+
+                // Name abbreviation for narrow rooms to guarantee zero overflow
+                let displayName = r.name;
+                if (rw < 3.2) {{
+                    displayName = displayName
+                        .replace('Master Bedroom', 'Master Bed')
+                        .replace('Bedroom', 'Bed')
+                        .replace('Car Parking / Porch', 'Parking')
+                        .replace('Bathroom/WC', 'Bath/WC')
+                        .replace('Living Room', 'Living');
+                }}
+
                 const txtName = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                 txtName.setAttribute('x', cx);
-                txtName.setAttribute('y', cy - 0.25);
+                txtName.setAttribute('y', rl >= 2.0 ? (cy - titleSize * 0.85) : (cy - titleSize * 0.5));
+                txtName.setAttribute('font-size', titleSize.toFixed(3));
                 txtName.setAttribute('class', 'svg-room-text');
-                txtName.textContent = r.name;
+                txtName.textContent = displayName;
                 svg.appendChild(txtName);
 
                 // Room Dimensions in feet
@@ -812,19 +828,23 @@ def render_interactive_3d_viewer(
                 const lFt = (rl * 3.28084).toFixed(1);
                 const txtDim = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                 txtDim.setAttribute('x', cx);
-                txtDim.setAttribute('y', cy + 0.35);
+                txtDim.setAttribute('y', rl >= 2.0 ? (cy + titleSize * 0.25) : (cy + titleSize * 0.6));
+                txtDim.setAttribute('font-size', dimSize.toFixed(3));
                 txtDim.setAttribute('class', 'svg-room-dim');
                 txtDim.textContent = `${{wFt}}' × ${{lFt}}'`;
                 svg.appendChild(txtDim);
 
-                // Vastu Tag
-                const txtVastu = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                txtVastu.setAttribute('x', cx);
-                txtVastu.setAttribute('y', cy + 0.85);
-                txtVastu.setAttribute('class', 'svg-room-vastu');
-                const zShort = (r.zone || '').split('_').pop();
-                txtVastu.textContent = `[${{zShort}}]`;
-                svg.appendChild(txtVastu);
+                // Vastu Tag (rendered when vertical room depth allows clean fit)
+                if (rl >= 2.0) {{
+                    const txtVastu = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    txtVastu.setAttribute('x', cx);
+                    txtVastu.setAttribute('y', cy + titleSize * 1.25);
+                    txtVastu.setAttribute('font-size', vastuSize.toFixed(3));
+                    txtVastu.setAttribute('class', 'svg-room-vastu');
+                    const zShort = (r.zone || '').split('_').pop();
+                    txtVastu.textContent = `[${{zShort}}]`;
+                    svg.appendChild(txtVastu);
+                }}
             }});
 
             // Draw Doors on this floor
@@ -835,10 +855,11 @@ def render_interactive_3d_viewer(
                 const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
                 arc.setAttribute('cx', dx);
                 arc.setAttribute('cy', dy);
-                arc.setAttribute('r', (d.width || 0.9) * 0.4);
+                const dRadius = Math.max(0.40, Math.min((d.width || 0.9) * 0.65, 0.70));
+                arc.setAttribute('r', dRadius);
                 arc.setAttribute('fill', 'none');
                 arc.setAttribute('stroke', '#D96B27');
-                arc.setAttribute('stroke-width', '0.08');
+                arc.setAttribute('stroke-width', '0.10');
                 svg.appendChild(arc);
             }});
 
@@ -848,9 +869,9 @@ def render_interactive_3d_viewer(
                 const wx = w.x + pad;
                 const wy = (plotL - w.y) + pad;
                 const winLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                winLine.setAttribute('x1', wx - 0.4);
+                winLine.setAttribute('x1', wx - 0.35);
                 winLine.setAttribute('y1', wy);
-                winLine.setAttribute('x2', wx + 0.4);
+                winLine.setAttribute('x2', wx + 0.35);
                 winLine.setAttribute('y2', wy);
                 winLine.setAttribute('stroke', '#E5A93C');
                 winLine.setAttribute('stroke-width', '0.12');
@@ -865,11 +886,11 @@ def render_interactive_3d_viewer(
                 if (id === selectedRoomId) {{
                     p.classList.add('selected');
                     p.setAttribute('stroke', '#E5A93C');
-                    p.setAttribute('stroke-width', '0.22');
+                    p.setAttribute('stroke-width', '0.24');
                 }} else {{
                     p.classList.remove('selected');
-                    p.setAttribute('stroke', 'rgba(244, 242, 237, 0.25)');
-                    p.setAttribute('stroke-width', '0.10');
+                    p.setAttribute('stroke', 'rgba(244, 242, 237, 0.22)');
+                    p.setAttribute('stroke-width', '0.12');
                 }}
             }});
         }}
@@ -1374,21 +1395,21 @@ def render_interactive_3d_viewer(
             selectionBoxLine.position.set(uData.cx, yElevation, uData.cz);
             selectionBoxLine.visible = true;
 
-            // Automatically set Cutaway mode so walls don't block camera
-            setViewMode('cutaway');
+            // Automatically set Cutaway mode with lowered walls (3.2 ft = 0.98m) during inspection
+            const INSPECTION_WALL_H = 0.98; // 3.2 ft
+            setViewMode('cutaway', INSPECTION_WALL_H);
 
             // Setup Smooth Camera Fly-To Lerp (ease-out over ~0.7s)
             startCamPos.copy(camera.position);
             startTarget.copy(controls.target);
 
-            endTarget.set(uData.cx, uData.baseElevation + 0.7, uData.cz);
-            
-            // Angled isometric close-up view
-            const offsetDist = Math.max(uData.width, uData.length) * 1.1 + 2.5;
+            // Position camera slightly higher and further back from room centroid
+            const roomMaxDim = Math.max(uData.width, uData.length);
+            endTarget.set(uData.cx, uData.baseElevation + 2.5, uData.cz);
             targetCamPos.set(
-                uData.cx + offsetDist * 0.75,
-                uData.baseElevation + offsetDist * 0.95,
-                uData.cz + offsetDist * 0.85
+                uData.cx + roomMaxDim * 1.15,
+                uData.baseElevation + 14,
+                uData.cz + roomMaxDim * 1.15
             );
 
             isAnimatingCamera = true;
@@ -1446,6 +1467,9 @@ def render_interactive_3d_viewer(
             selectionBoxLine.visible = false;
             document.getElementById('room-interior-card').style.display = 'none';
 
+            // Restore standard cutaway wall height
+            setViewMode('cutaway', WALL_CUT_H);
+
             // Reset camera smoothly
             startCamPos.copy(camera.position);
             startTarget.copy(controls.target);
@@ -1476,21 +1500,27 @@ def render_interactive_3d_viewer(
         }}
 
         // View Modes: Cutaway, Exterior, Exploded, Wireframe
-        function setViewMode(mode) {{
+        function setViewMode(mode, customCutHeight) {{
             document.querySelectorAll('#view-mode-group .hud-btn').forEach(b => {{
                 b.classList.toggle('active', b.dataset.mode === mode);
             }});
+
+            const cutH = customCutHeight || WALL_CUT_H;
 
             floorGroups.forEach((fg, fIdx) => {{
                 fg.traverse(child => {{
                     if (child.userData && child.userData.isWall) {{
                         if (mode === 'cutaway') {{
-                            child.scale.y = 1.0;
+                            child.scale.y = cutH / WALL_CUT_H;
+                            child.position.y = (cutH / 2);
                             child.material = cutawayWallMat;
                         }} else if (mode === 'exterior') {{
                             child.scale.y = WALL_FULL_H / WALL_CUT_H;
+                            child.position.y = (WALL_FULL_H / 2);
                             child.material = extWallMat;
                         }} else if (mode === 'wireframe') {{
+                            child.scale.y = 1.0;
+                            child.position.y = (WALL_CUT_H / 2);
                             child.material = wireframeMat;
                         }}
                     }}
