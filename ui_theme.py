@@ -668,3 +668,32 @@ def render_interactive_vastu_mandala_svg(floorplan) -> str:
 </div>
 """).strip()
     return "\n".join(line.strip() for line in svg.splitlines() if line.strip())
+
+
+def inject_landing_chrome():
+    """Applies full-bleed edge-to-edge layout rules when view_mode == 'landing'."""
+    st.markdown("""
+    <style>
+    section[data-testid="stSidebar"], [data-testid="collapsedControl"] {
+        display: none !important;
+    }
+    .main .block-container, [data-testid="stAppViewBlockContainer"] {
+        padding-top: 0rem !important;
+        padding-bottom: 0.75rem !important;
+        padding-left: 0rem !important;
+        padding-right: 0rem !important;
+        max-width: 100% !important;
+    }
+    iframe[title="streamlit_components_v1.html"], iframe {
+        border: none !important;
+        display: block !important;
+    }
+    .st-key-bridge_starter, .st-key-bridge_duplex, .st-key-bridge_luxury {
+        position: fixed !important;
+        left: -9999px !important;
+        opacity: 0.01 !important;
+        height: 1px !important;
+        overflow: hidden !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)

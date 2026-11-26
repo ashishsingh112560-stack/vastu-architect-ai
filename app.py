@@ -25,12 +25,14 @@ from vastu_engine import get_zone_summary
 from blender_generator import generate_3d_house_model, find_blender_binary
 from ui_theme import (
     inject_custom_theme,
+    inject_landing_chrome,
     render_brand_header,
     render_journey_stepper,
     render_hud_bento,
     render_command_bar_container,
     render_interactive_vastu_mandala_svg
 )
+from landing_showcase import render_landing_showcase
 from viewer_3d import render_interactive_3d_viewer
 from interior_designer import (
     generate_interior_plan,
@@ -39,6 +41,54 @@ from interior_designer import (
     DEFAULT_STYLE
 )
 from cost_estimator import estimate_interior_cost
+
+
+def _apply_preset_and_enter_studio(preset_key: str | None = None):
+    """Configures plot_params and floorplan for an optional quick-launch preset and enters 'studio' mode."""
+    presets = {
+        "starter": {
+            "width": 25.0, "length": 45.0, "unit": "Feet", "facing": CompassDirection.EAST.value,
+            "bhk": 2, "bathrooms": 2, "floors": 1, "budget_lakhs": 25.0,
+            "parking": True, "swimming_pool": False, "home_theater": False, "pooja_room": True,
+            "tier": "Economy", "style": "Modern Minimalist"
+        },
+        "duplex": {
+            "width": 30.0, "length": 50.0, "unit": "Feet", "facing": CompassDirection.NORTH.value,
+            "bhk": 3, "bathrooms": 3, "floors": 2, "budget_lakhs": 55.0,
+            "parking": True, "swimming_pool": False, "home_theater": False, "pooja_room": True,
+            "tier": "Standard", "style": "Neo-Vedic Teak & Brass"
+        },
+        "luxury": {
+            "width": 40.0, "length": 60.0, "unit": "Feet", "facing": CompassDirection.NORTH.value,
+            "bhk": 4, "bathrooms": 4, "floors": 3, "budget_lakhs": 110.0,
+            "parking": True, "swimming_pool": True, "home_theater": True, "pooja_room": True,
+            "tier": "Premium", "style": "Neo-Vedic Teak & Brass"
+        },
+    }
+    if preset_key in presets:
+        cfg = presets[preset_key]
+        st.session_state.plot_params.update(cfg)
+        p_in = PlotInput(
+            plot_width=cfg["width"],
+            plot_length=cfg["length"],
+            unit=UnitType.FEET,
+            facing=CompassDirection(cfg["facing"]),
+            target_bhk=cfg["bhk"],
+            target_bathrooms=cfg["bathrooms"],
+            target_budget_lakhs=cfg["budget_lakhs"],
+            floors=cfg["floors"],
+            include_parking=cfg["parking"],
+            include_swimming_pool=cfg["swimming_pool"],
+            include_home_theater=cfg["home_theater"],
+            include_pooja_room=cfg["pooja_room"],
+            budget_tier=cfg["tier"],
+            interior_style=cfg["style"]
+        )
+        st.session_state.floorplan = generate_vastu_layout(p_in)
+        st.session_state.last_opt_report = None
+        st.session_state.last_opt_explanation = None
+
+    st.session_state.view_mode = "studio"
 
 
 def main():
@@ -52,13 +102,10 @@ def main():
     # Inject Single-Source 5-Token Design System Theme
     inject_custom_theme()
 
-    # Studio Header
-    render_brand_header()
-
-    # Guided 3-Step Visual Journey Bar
-    render_journey_stepper(active_step=2)
-
     # Initialize Session State
+    if "view_mode" not in st.session_state:
+        st.session_state.view_mode = "landing"
+
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
             "width": 30.0,
@@ -76,6 +123,58 @@ def main():
             "tier": "Standard",
             "style": DEFAULT_STYLE
         }
+
+    # Handle Query-Param Handoff (?view=studio&preset=...)
+    if st.query_params.get("view") == "studio":
+        preset_q = st.query_params.get("preset")
+        _apply_preset_and_enter_studio(preset_q)
+        st.query_params.clear()
+
+    # =========================================================================
+    # VIEW MODE 1: OPENING INTRO & SCROLL-CHOREOGRAPHED LANDING SHOWCASE
+    # =========================================================================
+    if st.session_state.view_mode == "landing":
+        inject_landing_chrome()
+        render_landing_showcase(height=800)
+
+        # Native Streamlit Launch Bar & Quick-Launch Bridge Buttons
+        l_col1, l_col2, l_col3 = st.columns([1.5, 2.0, 1.5])
+        with l_col2:
+            if st.button("Launch Main Working Area →", type="primary", use_container_width=True, key="landing_native_launch"):
+                _apply_preset_and_enter_studio(None)
+                st.rerun()
+
+        # Subtle accessible bridge buttons wired to iframe Quick-Launch Residence Cards
+        b_c1, b_c2, b_c3 = st.columns(3)
+        with b_c1:
+            if st.button("Bridge Starter 2BHK", key="bridge_starter", use_container_width=True):
+                _apply_preset_and_enter_studio("starter")
+                st.rerun()
+        with b_c2:
+            if st.button("Bridge Vastu 3BHK Duplex", key="bridge_duplex", use_container_width=True):
+                _apply_preset_and_enter_studio("duplex")
+                st.rerun()
+        with b_c3:
+            if st.button("Bridge Luxury 4BHK Villa", key="bridge_luxury", use_container_width=True):
+                _apply_preset_and_enter_studio("luxury")
+                st.rerun()
+        return
+
+    # =========================================================================
+    # VIEW MODE 2: MAIN 3-WINDOW ARCHITECTURAL STUDIO
+    # =========================================================================
+    # Studio Header with discrete "← Overview" pill
+    hdr_col, ov_col = st.columns([6.4, 1.0])
+    with hdr_col:
+        render_brand_header()
+    with ov_col:
+        st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+        if st.button("← Overview", key="studio_back_overview", use_container_width=True):
+            st.session_state.view_mode = "landing"
+            st.rerun()
+
+    # Guided 3-Step Visual Journey Bar
+    render_journey_stepper(active_step=2)
 
     # Simple vs. Pro Mode Toggle Bar
     mode_c1, mode_c2 = st.columns([3.5, 1.5])
