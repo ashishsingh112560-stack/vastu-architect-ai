@@ -10,23 +10,8 @@ Strictly Enforces our 5-Token Architectural Design System:
 from __future__ import annotations
 import os
 import json
-import importlib
 import pandas as pd
 import streamlit as st
-
-import ui_theme
-import viewer_3d
-import interior_designer
-import cost_estimator
-import drawing_exporter
-import models.house_schema
-
-importlib.reload(models.house_schema)
-importlib.reload(ui_theme)
-importlib.reload(viewer_3d)
-importlib.reload(interior_designer)
-importlib.reload(cost_estimator)
-importlib.reload(drawing_exporter)
 
 from models.house_schema import PlotInput, CompassDirection, UnitType, FloorPlan
 from floorplan_engine import generate_vastu_layout
@@ -41,6 +26,7 @@ from blender_generator import generate_3d_house_model, find_blender_binary
 from ui_theme import (
     inject_custom_theme,
     render_brand_header,
+    render_journey_stepper,
     render_hud_bento,
     render_command_bar_container,
     render_interactive_vastu_mandala_svg
@@ -69,6 +55,9 @@ def main():
     # Studio Header
     render_brand_header()
 
+    # Guided 3-Step Visual Journey Bar
+    render_journey_stepper(active_step=2)
+
     # Initialize Session State
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
@@ -79,7 +68,7 @@ def main():
             "bhk": 3,
             "bathrooms": 3,
             "floors": 2,
-            "budget_lakhs": 65.0,
+            "budget_lakhs": 55.0,
             "parking": True,
             "swimming_pool": False,
             "home_theater": False,
@@ -88,42 +77,144 @@ def main():
             "style": DEFAULT_STYLE
         }
 
+    # Simple vs. Pro Mode Toggle Bar
+    mode_c1, mode_c2 = st.columns([3.5, 1.5])
+    with mode_c1:
+        st.markdown(
+            "<div style='font-family: \"Plus Jakarta Sans\", sans-serif; font-size: 0.88rem; color: #8E95A2; padding-top: 6px;'>"
+            "Start with a <strong style='color:#F4F2ED;'>Quick-Start Home Card</strong> or adjust the sliders below — click any room on the map to step inside its 3D interior."
+            "</div>",
+            unsafe_allow_html=True
+        )
+    with mode_c2:
+        studio_mode = st.radio(
+            "Studio Mode",
+            ["✨ Beginner Mode", "🛠️ Pro CAD Mode"],
+            index=0,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="studio_mode_toggle"
+        )
+    is_pro_mode = (studio_mode == "🛠️ Pro CAD Mode")
+
     # Handle preset quick chips
     preset_triggered = None
     if "preset_prompt" in st.session_state and st.session_state.preset_prompt:
         preset_triggered = st.session_state.preset_prompt
         st.session_state.preset_prompt = None
 
-    # Top AI Command Bar (Clean input container without empty border box)
-    c_in, c_btn = st.columns([5, 1])
-    with c_in:
-        ai_prompt_val = st.text_input(
-            "Natural Language AI Architect Prompt",
-            placeholder="Type your dream house specs (e.g. 'Design a 40x60 North 4BHK with pool, theater, and Neo-Vedic interiors at ₹110L budget')",
-            label_visibility="collapsed",
-            key="ai_prompt_input"
-        )
-    with c_btn:
-        ai_submit_btn = st.button("✨ Synthesize", type="primary", use_container_width=True)
+    # PRO CAD MODE ONLY: AI Command Bar & Architectural Presets
+    if is_pro_mode:
+        c_in, c_btn = st.columns([5, 1])
+        with c_in:
+            ai_prompt_val = st.text_input(
+                "Natural Language AI Architect Prompt",
+                placeholder="Type your dream house specs (e.g. 'Design a 40x60 North 4BHK 3-storey with pool, theater, and ₹110L budget')",
+                label_visibility="collapsed",
+                key="ai_prompt_input"
+            )
+        with c_btn:
+            ai_submit_btn = st.button("✨ Synthesize", type="primary", use_container_width=True)
 
-    # Architectural Preset Chips with Curated Interior Styles
-    p_col1, p_col2, p_col3, p_col4 = st.columns(4)
-    with p_col1:
-        if st.button("🏷️ 30×50 East 3BHK Japandi", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 30x50 East-facing 3BHK duplex with Warm Japandi interiors, parking and pooja room"
-            st.rerun()
-    with p_col2:
-        if st.button("🏷️ 25×45 South 2BHK Minimal", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with Modern Minimalist interiors and car parking"
-            st.rerun()
-    with p_col3:
-        if st.button("🏷️ 40×60 North 4BHK (Pool + Theater)", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with pool, theater, parking, and Neo-Vedic Teak & Brass interiors at ₹110L budget"
-            st.rerun()
-    with p_col4:
-        if st.button("🏷️ 35×55 West Contemporary", use_container_width=True):
-            st.session_state.preset_prompt = "Design a 35x55 West-facing 3BHK duplex with Contemporary Indian interiors, balcony and pooja room"
-            st.rerun()
+        p_col1, p_col2, p_col3, p_col4 = st.columns(4)
+        with p_col1:
+            if st.button("🏷️ 30×50 East 3BHK Japandi", use_container_width=True):
+                st.session_state.preset_prompt = "Design a 30x50 East-facing 3BHK duplex with Warm Japandi interiors, parking and pooja room"
+                st.rerun()
+        with p_col2:
+            if st.button("🏷️ 25×45 South 2BHK Minimal", use_container_width=True):
+                st.session_state.preset_prompt = "Design a 25x45 South-facing 2BHK single floor house with Modern Minimalist interiors and car parking"
+                st.rerun()
+        with p_col3:
+            if st.button("🏷️ 40×60 North 4BHK (Pool + Theater)", use_container_width=True):
+                st.session_state.preset_prompt = "Design a 40x60 North-facing 4BHK luxury duplex villa with pool, theater, parking, and Neo-Vedic Teak & Brass interiors at ₹110L budget"
+                st.rerun()
+        with p_col4:
+            if st.button("🏷️ 35×55 West Contemporary", use_container_width=True):
+                st.session_state.preset_prompt = "Design a 35x55 West-facing 3BHK duplex with Contemporary Indian interiors, balcony and pooja room"
+                st.rerun()
+    else:
+        ai_prompt_val = None
+        ai_submit_btn = False
+
+    # BEGINNER MODE: Visual Quick-Start Home Cards
+    if not is_pro_mode:
+        st.markdown(
+            "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #E5A93C; text-transform: uppercase; letter-spacing: 0.08em; margin: 10px 0 8px 0;'>"
+            "⚡ Quick-Start Home Templates (One-Click Generate)"
+            "</div>",
+            unsafe_allow_html=True
+        )
+        qc1, qc2, qc3 = st.columns(3)
+        with qc1:
+            st.markdown(
+                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(244,242,237,0.08); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #F4F2ED; font-size: 0.95rem;'>🏡 Starter 2BHK • ₹25L</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>25×45 ft • 1 Floor • Modern Minimalist</div>"
+                "</div>",
+                unsafe_allow_html=True
+            )
+            if st.button("Select Starter 2BHK", key="qs_starter", use_container_width=True):
+                st.session_state.plot_params.update({
+                    "width": 25.0, "length": 45.0, "unit": "Feet", "facing": CompassDirection.EAST.value,
+                    "bhk": 2, "bathrooms": 2, "floors": 1, "budget_lakhs": 25.0,
+                    "parking": True, "swimming_pool": False, "home_theater": False, "pooja_room": True,
+                    "tier": "Economy", "style": "Modern Minimalist"
+                })
+                p_in = PlotInput(
+                    plot_width=25.0, plot_length=45.0, unit=UnitType.FEET, facing=CompassDirection.EAST,
+                    target_bhk=2, target_bathrooms=2, target_budget_lakhs=25.0, floors=1,
+                    include_parking=True, budget_tier="Economy", interior_style="Modern Minimalist"
+                )
+                st.session_state.floorplan = generate_vastu_layout(p_in)
+                st.rerun()
+
+        with qc2:
+            st.markdown(
+                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(229,169,60,0.28); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #E5A93C; font-size: 0.95rem;'>🏛️ Vastu 3BHK Duplex • ₹55L</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>30×50 ft • 2 Floors • Neo-Vedic Teak & Brass</div>"
+                "</div>",
+                unsafe_allow_html=True
+            )
+            if st.button("Select Vastu 3BHK Duplex", key="qs_duplex", use_container_width=True):
+                st.session_state.plot_params.update({
+                    "width": 30.0, "length": 50.0, "unit": "Feet", "facing": CompassDirection.NORTH.value,
+                    "bhk": 3, "bathrooms": 3, "floors": 2, "budget_lakhs": 55.0,
+                    "parking": True, "swimming_pool": False, "home_theater": False, "pooja_room": True,
+                    "tier": "Standard", "style": "Neo-Vedic Teak & Brass"
+                })
+                p_in = PlotInput(
+                    plot_width=30.0, plot_length=50.0, unit=UnitType.FEET, facing=CompassDirection.NORTH,
+                    target_bhk=3, target_bathrooms=3, target_budget_lakhs=55.0, floors=2,
+                    include_parking=True, budget_tier="Standard", interior_style="Neo-Vedic Teak & Brass"
+                )
+                st.session_state.floorplan = generate_vastu_layout(p_in)
+                st.rerun()
+
+        with qc3:
+            st.markdown(
+                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(217,107,39,0.35); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #D96B27; font-size: 0.95rem;'>💎 Luxury 4BHK Villa • ₹1.1Cr</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>40×60 ft • G+2 • Pool & Home Cinema</div>"
+                "</div>",
+                unsafe_allow_html=True
+            )
+            if st.button("Select Luxury 4BHK Villa", key="qs_luxury", use_container_width=True):
+                st.session_state.plot_params.update({
+                    "width": 40.0, "length": 60.0, "unit": "Feet", "facing": CompassDirection.NORTH.value,
+                    "bhk": 4, "bathrooms": 4, "floors": 3, "budget_lakhs": 110.0,
+                    "parking": True, "swimming_pool": True, "home_theater": True, "pooja_room": True,
+                    "tier": "Premium", "style": "Neo-Vedic Teak & Brass"
+                })
+                p_in = PlotInput(
+                    plot_width=40.0, plot_length=60.0, unit=UnitType.FEET, facing=CompassDirection.NORTH,
+                    target_bhk=4, target_bathrooms=4, target_budget_lakhs=110.0, floors=3,
+                    include_parking=True, include_swimming_pool=True, include_home_theater=True,
+                    budget_tier="Premium", interior_style="Neo-Vedic Teak & Brass"
+                )
+                st.session_state.floorplan = generate_vastu_layout(p_in)
+                st.rerun()
 
     prompt_to_run = preset_triggered or (ai_prompt_val if ai_submit_btn else None)
     if prompt_to_run:
@@ -161,14 +252,14 @@ def main():
     params = st.session_state.plot_params
 
     st.markdown("""
-    <div style="background: rgba(244, 242, 237, 0.035); border: 1px solid rgba(244, 242, 237, 0.08); border-radius: 12px; padding: 14px 18px 8px 18px; backdrop-filter: blur(14px); margin: 16px 0 12px 0;">
+    <div style="background: rgba(244, 242, 237, 0.035); border: 1px solid rgba(244, 242, 237, 0.08); border-radius: 12px; padding: 14px 18px 8px 18px; backdrop-filter: blur(14px); margin: 14px 0 12px 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(244, 242, 237, 0.08); padding-bottom: 6px; margin-bottom: 10px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 1.15rem;">📋</span>
-                <span style="font-family: 'Syne', sans-serif; font-size: 1.02rem; font-weight: 800; color: #F4F2ED; letter-spacing: -0.02em;">PROJECT BRIEF & BUDGET CONFIGURATOR</span>
+                <span style="font-family: 'Syne', sans-serif; font-size: 1.02rem; font-weight: 800; color: #F4F2ED; letter-spacing: -0.02em;">1. CHOOSE PLOT, ROOMS & BUDGET</span>
             </div>
             <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #E5A93C;">
-                Vedic Spatial Program • Auto-Calibrated Amenities
+                Plain-English Controls • Auto-Calibrated Amenities
             </div>
         </div>
     </div>
@@ -179,9 +270,23 @@ def main():
         unit_choice = st.radio("Unit", ["Feet", "Meters"], index=0 if params.get("unit") == "Feet" else 1, horizontal=True, key="brief_unit")
         active_unit = UnitType.FEET if unit_choice == "Feet" else UnitType.METERS
     with r1_c2:
-        brief_w = st.number_input(f"Width ({unit_choice})", min_value=15.0 if active_unit == UnitType.FEET else 4.5, max_value=250.0, value=float(params.get("width", 30.0)), step=1.0, key="brief_w")
+        brief_w = st.slider(
+            f"Plot Width ({unit_choice})",
+            min_value=15.0 if active_unit == UnitType.FEET else 5.0,
+            max_value=120.0 if active_unit == UnitType.FEET else 40.0,
+            value=min(120.0, float(params.get("width", 30.0))),
+            step=1.0,
+            key="brief_w"
+        )
     with r1_c3:
-        brief_l = st.number_input(f"Length ({unit_choice})", min_value=20.0 if active_unit == UnitType.FEET else 6.0, max_value=350.0, value=float(params.get("length", 50.0)), step=1.0, key="brief_l")
+        brief_l = st.slider(
+            f"Plot Length ({unit_choice})",
+            min_value=20.0 if active_unit == UnitType.FEET else 6.0,
+            max_value=150.0 if active_unit == UnitType.FEET else 50.0,
+            value=min(150.0, float(params.get("length", 50.0))),
+            step=1.0,
+            key="brief_l"
+        )
     with r1_c4:
         facing_opts = [
             CompassDirection.NORTH.value,
@@ -194,7 +299,7 @@ def main():
             CompassDirection.SOUTH_WEST.value,
         ]
         curr_facing = params.get("facing", CompassDirection.NORTH.value)
-        brief_facing = st.selectbox("Plot Facing (Road Direction)", facing_opts, index=facing_opts.index(curr_facing) if curr_facing in facing_opts else 0, key="brief_facing")
+        brief_facing = st.selectbox("Plot Facing (Entry Road)", facing_opts, index=facing_opts.index(curr_facing) if curr_facing in facing_opts else 0, key="brief_facing")
 
     r2_c1, r2_c2, r2_c3, r2_c4 = st.columns([1.2, 1.2, 1.3, 2.3])
     with r2_c1:
@@ -204,9 +309,9 @@ def main():
     with r2_c3:
         curr_f = int(params.get("floors", 2))
         f_opts = [1, 2, 3]
-        brief_floors = st.selectbox("Floors", f_opts, index=f_opts.index(curr_f) if curr_f in f_opts else 1, format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground)'}", key="brief_floors")
+        brief_floors = st.selectbox("Floors", f_opts, index=f_opts.index(curr_f) if curr_f in f_opts else 1, format_func=lambda x: f"{x} Floor{'s (G+' + str(x-1) + ')' if x > 1 else ' (Ground Only)'}", key="brief_floors")
     with r2_c4:
-        curr_b = float(params.get("budget_lakhs", 65.0))
+        curr_b = float(params.get("budget_lakhs", 55.0))
         brief_budget = st.slider("Target Budget (₹ Lakhs)", 15.0, 250.0, curr_b, step=2.5, format="₹ %.1f L", key="brief_budget")
         if brief_budget < 40.0:
             st.caption("🏷️ **Economy Spec** (Standard Masonry & Basic Finishes)")
@@ -215,23 +320,23 @@ def main():
             st.caption("🏷️ **Standard Spec** (Vitrified Tiles & Branded Fittings)")
             inferred_tier = "Standard"
         else:
-            st.caption("🏷️ **Luxury Spec** (Teak, Travertine & Premium Home Automation)")
+            st.caption("🏷️ **Luxury Spec** (Teak, Travertine & Smart Home)")
             inferred_tier = "Premium"
 
-    st.markdown("<div style='font-family: JetBrains Mono, monospace; font-size: 0.70rem; color: #8E95A2; text-transform: uppercase; margin-top: 4px; margin-bottom: 6px;'>Budget-Calibrated Smart Amenities</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-family: JetBrains Mono, monospace; font-size: 0.70rem; color: #8E95A2; text-transform: uppercase; margin-top: 4px; margin-bottom: 6px;'>Included Rooms & Amenities</div>", unsafe_allow_html=True)
     am_c1, am_c2, am_c3, am_c4 = st.columns(4)
     with am_c1:
         brief_parking = st.checkbox(f"🚗 Car Parking ({'✓ Active' if brief_budget >= 25 else '≥ ₹25L'})", value=bool(params.get("parking", True)), key="brief_park")
     with am_c2:
         brief_pool = st.checkbox(f"🏊 Swimming Pool ({'✓ Active' if brief_budget >= 60 else '≥ ₹60L'})", value=bool(params.get("swimming_pool", False)), key="brief_pool")
     with am_c3:
-        brief_theater = st.checkbox(f"🎬 Home Theater ({'✓ Active' if brief_budget >= 90 else '≥ ₹90L'})", value=bool(params.get("home_theater", False)), key="brief_theater")
+        brief_theater = st.checkbox(f"🎬 Home Cinema ({'✓ Active' if brief_budget >= 90 else '≥ ₹90L'})", value=bool(params.get("home_theater", False)), key="brief_theater")
     with am_c4:
         brief_puja = st.checkbox("🕉️ Sacred Pooja Room", value=bool(params.get("pooja_room", True)), key="brief_puja")
 
-    btn_row_c1, btn_row_c2 = st.columns([3.5, 1.5])
+    btn_row_c1, btn_row_c2 = st.columns([3.2, 1.8])
     with btn_row_c2:
-        apply_config_btn = st.button("🚀 Synthesize Blueprint", type="primary", use_container_width=True, key="brief_apply_btn")
+        apply_config_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="brief_apply_btn")
 
     if apply_config_btn:
         st.session_state.plot_params = {
@@ -266,7 +371,7 @@ def main():
             budget_tier=inferred_tier,
             interior_style=params.get("style", DEFAULT_STYLE)
         )
-        with st.spinner("Synthesizing Vastu energy flow and optimizing spatial layout..."):
+        with st.spinner("Designing your Vastu-compliant house and furnishing 3D rooms..."):
             st.session_state.floorplan = generate_vastu_layout(plot_input)
             st.session_state.last_opt_report = None
             st.session_state.last_opt_explanation = None
@@ -336,13 +441,22 @@ def main():
         style_idx = style_opts.index(curr_style) if curr_style in style_opts else 0
         interior_style = st.selectbox("🎨 Interior Design Theme", style_opts, index=style_idx, key="side_style")
 
-        with st.expander("🛠️ Advanced NBC Setbacks"):
-            override_setbacks = st.checkbox("Override Default NBC Setbacks", key="side_ovr_sb")
-            front_sb = st.number_input("Front Setback (m)", min_value=0.0, value=2.5, step=0.5, key="side_fsb") if override_setbacks else None
-            rear_sb = st.number_input("Rear Setback (m)", min_value=0.0, value=1.5, step=0.5, key="side_rsb") if override_setbacks else None
-            side_sb = st.number_input("Side Setback (m)", min_value=0.0, value=1.2, step=0.2, key="side_ssb") if override_setbacks else None
+        if is_pro_mode:
+            vastu_strictness = st.select_slider(
+                "Vastu Strictness Weight",
+                options=["Flexible Modern", "Standard", "Strict Vedic"],
+                value="Standard",
+                key="side_vastu_strict"
+            )
+            with st.expander("🛠️ Advanced NBC Setbacks"):
+                override_setbacks = st.checkbox("Override Default NBC Setbacks", key="side_ovr_sb")
+                front_sb = st.number_input("Front Setback (m)", min_value=0.0, value=2.5, step=0.5, key="side_fsb") if override_setbacks else None
+                rear_sb = st.number_input("Rear Setback (m)", min_value=0.0, value=1.5, step=0.5, key="side_rsb") if override_setbacks else None
+                side_sb = st.number_input("Side Setback (m)", min_value=0.0, value=1.2, step=0.2, key="side_ssb") if override_setbacks else None
+        else:
+            front_sb = rear_sb = side_sb = None
 
-        generate_btn = st.button("🚀 Re-synthesize Layout", type="primary", use_container_width=True, key="side_gen_btn")
+        generate_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="side_gen_btn")
 
     # Handle manual sidebar regeneration
     if generate_btn:
@@ -430,8 +544,8 @@ def main():
         target_budget_str=target_budget_str
     )
 
-    # SYNCHRONIZED SPLIT 2D CAD BLUEPRINT + 3D WEBGL STUDIO HERO STAGE
-    st.markdown("#### 🌐 Synchronized Spatial Stage (Interactive 2D Blueprint + 3D WebGL Studio)")
+    # THREE-WINDOW SYNCHRONIZED SPATIAL STAGE (height: 660px)
+    st.markdown("#### 🌐 2. Explore 2D & 3D Rooms — Three-Window Synchronized Spatial Stage")
     glb_candidate = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
     if not os.path.exists(glb_candidate):
         glb_candidate = os.path.join(os.getcwd(), "house_interior_3d.glb")
@@ -441,7 +555,7 @@ def main():
         interior_plan=interior_plan,
         vastu_report=floorplan.vastu_audit,
         glb_path=glb_candidate if os.path.exists(glb_candidate) else None,
-        height=720
+        height=660
     )
 
     # PILL-TABBED DETAILED WORKSPACE

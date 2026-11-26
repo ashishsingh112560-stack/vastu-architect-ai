@@ -139,6 +139,7 @@ def inject_custom_theme():
     /* Technical Numbers & Metrics in JetBrains Mono */
     .tech-mono, [data-testid="stMetricValue"], [data-testid="stMetricDelta"], code, pre {{
         font-family: var(--font-mono) !important;
+        font-variant-numeric: tabular-nums !important;
     }}
 
     /* Restyle Sidebar as a sleek CAD Parameter Inspector */
@@ -307,6 +308,48 @@ def render_brand_header():
     </div>
     """
     clean_html = "\n".join(line.strip() for line in html.splitlines() if line.strip())
+    st.markdown(clean_html, unsafe_allow_html=True)
+
+
+def render_journey_stepper(active_step: int = 2):
+    """
+    Renders a beginner-friendly Guided 3-Step Visual Journey Bar:
+    1. Choose Plot & Budget -> 2. Explore 2D & 3D Rooms -> 3. Download Blueprints & Estimate
+    """
+    steps = [
+        (1, "Choose Plot & Budget", "Pick a home size, plot dimensions & ₹ target"),
+        (2, "Explore 2D & 3D Rooms", "Switch floors & click any room for its 3D interior"),
+        (3, "Download Blueprints & Estimate", "Export CAD DXF, PDF Dossier & Material BOQ"),
+    ]
+
+    cards_html = []
+    for num, title, subtitle in steps:
+        is_active = num == active_step
+        is_done = num < active_step
+        border = "#E5A93C" if is_active else ("rgba(217, 107, 39, 0.45)" if is_done else "rgba(244, 242, 237, 0.08)")
+        bg = "rgba(229, 169, 60, 0.08)" if is_active else ("rgba(217, 107, 39, 0.06)" if is_done else "rgba(244, 242, 237, 0.025)")
+        badge_bg = "#D96B27" if is_active else ("#E5A93C" if is_done else "rgba(244, 242, 237, 0.08)")
+        badge_fg = "#090B0E" if (is_active or is_done) else "#8E95A2"
+        title_col = "#F4F2ED" if (is_active or is_done) else "#8E95A2"
+
+        cards_html.append(f"""
+        <div style="flex:1; display:flex; align-items:center; gap:12px; padding:10px 14px; background:{bg}; border:1px solid {border}; border-radius:10px; transition:all 0.25s cubic-bezier(0.22, 1, 0.36, 1);">
+            <div style="width:28px; height:28px; border-radius:50%; background:{badge_bg}; color:{badge_fg}; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono', monospace; font-weight:700; font-size:0.82rem; flex-shrink:0;">
+                {'✓' if is_done else num}
+            </div>
+            <div style="min-width:0;">
+                <div style="font-family:'Plus Jakarta Sans', sans-serif; font-size:0.84rem; font-weight:700; color:{title_col}; line-height:1.2;">{num}. {title}</div>
+                <div style="font-family:'Plus Jakarta Sans', sans-serif; font-size:0.72rem; color:#8E95A2; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{subtitle}</div>
+            </div>
+        </div>
+        """)
+
+    stepper_html = f"""
+    <div style="display:flex; gap:12px; align-items:stretch; margin-bottom:18px; animation: fadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;">
+        {''.join(cards_html)}
+    </div>
+    """
+    clean_html = "\n".join(line.strip() for line in stepper_html.splitlines() if line.strip())
     st.markdown(clean_html, unsafe_allow_html=True)
 
 
