@@ -24,7 +24,7 @@ from ai_assistant import (
 )
 from vastu_engine import get_zone_summary
 from blender_generator import generate_3d_house_model, find_blender_binary, generate_python_glb_and_dual_views
-from map_analyzer import analyze_uploaded_house_map
+from map_analyzer import analyze_uploaded_house_map, build_floorplan_from_map_report
 from architectural_team import run_specialist_team_audit
 from ui_theme import (
     inject_custom_theme,
@@ -168,6 +168,9 @@ def main():
 
     # Guided 3-Step Visual Journey Bar
     render_journey_stepper(active_step=2, theme_mode=theme_mode)
+
+    if st.session_state.get("map_build_notice"):
+        st.success(st.session_state["map_build_notice"])
 
     # Simple vs. Pro Mode Toggle Bar
     mode_c1, mode_c2 = st.columns([3.5, 1.5])
@@ -560,31 +563,50 @@ def main():
             key="sidebar_map_upload"
         )
         if uploaded_map is not None:
-            extras_requested = []
-            if params.get("parking"):
-                extras_requested.append("parking")
-            if params.get("swimming_pool"):
-                extras_requested.append("pool")
-            if params.get("home_theater"):
-                extras_requested.append("theater")
-            with st.spinner("🔍 Analysing uploaded map with Gemini Vision…"):
-                map_bytes = uploaded_map.read()
-                try:
-                    map_report = analyze_uploaded_house_map(
-                        uploaded_bytes=map_bytes,
-                        filename=uploaded_map.name,
-                        plot_width_ft=float(params.get("width", 30.0)),
-                        plot_length_ft=float(params.get("length", 50.0)),
-                        requested_extras=extras_requested,
-                    )
-                    st.session_state["map_report"] = map_report
-                except Exception as _map_err:
-                    st.warning(f"Map analysis failed: {_map_err}")
-                    st.session_state["map_report"] = None
+            _upload_id = f"{uploaded_map.name}:{uploaded_map.size}"
+            if st.session_state.get("last_uploaded_map_id") != _upload_id:
+                extras_requested = []
+                if params.get("parking"):
+                    extras_requested.append("parking")
+                if params.get("swimming_pool"):
+                    extras_requested.append("pool")
+                if params.get("home_theater"):
+                    extras_requested.append("theater")
+                with st.spinner("🔍 Analysing uploaded map with Gemini Vision…"):
+                    map_bytes = uploaded_map.read()
+                    try:
+                        map_report = analyze_uploaded_house_map(
+                            uploaded_bytes=map_bytes,
+                            filename=uploaded_map.name,
+                            plot_width_ft=float(params.get("width", 30.0)),
+                            plot_length_ft=float(params.get("length", 50.0)),
+                            requested_extras=extras_requested,
+                        )
+                        st.session_state["map_report"] = map_report
+                        st.session_state["last_uploaded_map_id"] = _upload_id
+                        # Auto-sync detected dimensions & facing on first upload without overwriting later manual edits
+                        if map_report.detected_width_ft and map_report.detected_length_ft:
+                            st.session_state.plot_params["width"] = float(map_report.detected_width_ft)
+                            st.session_state.plot_params["length"] = float(map_report.detected_length_ft)
+                            st.session_state.plot_params["unit"] = "Feet"
+                        if map_report.detected_facing in [d.value for d in CompassDirection]:
+                            st.session_state.plot_params["facing"] = map_report.detected_facing
+                        for _wk in ("side_w", "side_l", "side_facing"):
+                            st.session_state.pop(_wk, None)
+                        st.rerun()
+                    except Exception as _map_err:
+                        st.warning(f"Map analysis failed: {_map_err}")
+                        st.session_state["map_report"] = None
 
-        # Show feasibility badges if map report is available
+        # Show feasibility badges & one-click Generate House From Uploaded Map CTA
         _map_rpt = st.session_state.get("map_report")
         if _map_rpt is not None:
+            st.markdown(
+                f"<div style='font-size:0.78rem;color:#665E52;margin-bottom:4px;'>"
+                f"Detected: <strong>{_map_rpt.detected_width_ft:.0f}' × {_map_rpt.detected_length_ft:.0f}'</strong> "
+                f"• Facing <strong>{_map_rpt.detected_facing}</strong></div>",
+                unsafe_allow_html=True,
+            )
             st.markdown("**Feasibility Decisions:**")
             for _key, _dec in _map_rpt.feasibility.items():
                 _icon = "✅" if _dec.allowed else "🚫"
@@ -593,6 +615,21 @@ def main():
                     f"<span style='color:#665E52;'>{_dec.reason[:90]}{'…' if len(_dec.reason)>90 else ''}</span></div>",
                     unsafe_allow_html=True
                 )
+
+            if st.button(
+                "🚀 Generate House From Uploaded Map",
+                type="primary",
+                use_container_width=True,
+                key="side_build_from_map_btn",
+            ):
+                _build_res = build_floorplan_from_map_report(_map_rpt, base_params=params)
+                st.session_state.plot_params = _build_res["plot_params"]
+                st.session_state.floorplan = _build_res["floorplan"]
+                st.session_state["specialist_audit"] = _build_res["audit_report"]
+                st.session_state["map_build_notice"] = _build_res["notice"]
+                for _wk in ("side_w", "side_l", "side_facing", "side_floors", "side_park", "side_pool", "side_theater"):
+                    st.session_state.pop(_wk, None)
+                st.rerun()
 
     # Handle manual sidebar regeneration
     if generate_btn:

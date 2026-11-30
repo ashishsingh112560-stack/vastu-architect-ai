@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import os
 import io
+import re
 import json
 import base64
 import textwrap
@@ -50,12 +51,62 @@ class FeasibilityDecision:
 class MapAnalysisReport:
     rooms: List[Dict[str, Any]] = field(default_factory=list)
     entrance_dir: str = "Unknown"
+    detected_width_ft: float = 0.0
+    detected_length_ft: float = 0.0
+    detected_facing: str = "North"
+    detected_rooms: List[Dict[str, Any]] = field(default_factory=list)
     setbacks: Dict[str, float] = field(default_factory=lambda: {
         "front": 0.0, "rear": 0.0, "left": 0.0, "right": 0.0
     })
     feasibility: Dict[str, FeasibilityDecision] = field(default_factory=dict)
     summary_text: str = ""
     analysis_method: str = "unknown"   # "gemini" | "heuristic"
+
+
+def _infer_dims_and_facing_from_filename(
+    filename: str,
+    fallback_w: float,
+    fallback_l: float,
+) -> Tuple[float, float, str]:
+    """Extract plot dimensions (e.g. '20x30') and facing from filename when available."""
+    fname = (filename or "").lower()
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:ft|')?\s*[x×_]\s*(\d+(?:\.\d+)?)", fname)
+    det_w, det_l = float(fallback_w), float(fallback_l)
+    if m:
+        w_val, l_val = float(m.group(1)), float(m.group(2))
+        if 10.0 <= w_val <= 200.0 and 10.0 <= l_val <= 200.0:
+            det_w, det_l = w_val, l_val
+
+    det_facing = "North"
+    for key, label in [
+        ("north-east", "North-East"), ("northeast", "North-East"),
+        ("north-west", "North-West"), ("northwest", "North-West"),
+        ("south-east", "South-East"), ("southeast", "South-East"),
+        ("south-west", "South-West"), ("southwest", "South-West"),
+        ("north", "North"), ("south", "South"), ("east", "East"), ("west", "West"),
+    ]:
+        if key in fname:
+            det_facing = label
+            break
+
+    return det_w, det_l, det_facing
+
+
+def _normalize_facing(val: Optional[str], fallback: str = "North") -> str:
+    if not val:
+        return fallback
+    v = val.strip().lower()
+    mapping = {
+        "north": "North", "n": "North",
+        "south": "South", "s": "South",
+        "east": "East", "e": "East",
+        "west": "West", "w": "West",
+        "north-east": "North-East", "northeast": "North-East", "ne": "North-East",
+        "north-west": "North-West", "northwest": "North-West", "nw": "North-West",
+        "south-east": "South-East", "southeast": "South-East", "se": "South-East",
+        "south-west": "South-West", "southwest": "South-West", "sw": "South-West",
+    }
+    return mapping.get(v, fallback)
 
 
 # ---------------------------------------------------------------------------
@@ -69,10 +120,13 @@ def _build_prompt(plot_w: float, plot_l: float, extras: List[str]) -> str:
         Plot size: {plot_w:.1f} ft wide × {plot_l:.1f} ft deep.
         The user has requested these optional additions: {extras_str}.
 
-        Analyse the floor-plan image and return ONLY a valid JSON object (no markdown, no preamble)
+        Analyse the floor-plan image carefully — read any plot dimensions (such as 20×30, 30×50) and compass/entrance direction shown on the drawing — and return ONLY a valid JSON object (no markdown, no preamble)
         with exactly these keys:
 
         {{
+          "detected_width_ft": 20.0,
+          "detected_length_ft": 30.0,
+          "detected_facing": "North",
           "rooms": [
             {{"name": "Living Room", "width_ft": 14.5, "depth_ft": 18.0, "area_sqft": 261.0}},
             ...
@@ -425,12 +479,30 @@ def analyze_uploaded_house_map(
         if parsed:
             method = "gemini"
 
+    fname_w, fname_l, fname_facing = _infer_dims_and_facing_from_filename(
+        filename, plot_width_ft, plot_length_ft
+    )
+
     if parsed is None:
-        parsed = _heuristic_analysis(uploaded_bytes, plot_width_ft, plot_length_ft)
+        parsed = _heuristic_analysis(uploaded_bytes, fname_w, fname_l)
+        if not parsed.get("entrance_direction") or parsed.get("entrance_direction") == "Unknown":
+            parsed["entrance_direction"] = fname_facing
 
     # --- Extract fields ---
     rooms: List[Dict[str, Any]] = parsed.get("rooms", [])
-    entrance_dir: str = parsed.get("entrance_direction", "Unknown")
+    raw_det_w = parsed.get("detected_width_ft")
+    raw_det_l = parsed.get("detected_length_ft")
+    detected_width_ft = float(raw_det_w) if raw_det_w and float(raw_det_w) >= 10.0 else fname_w
+    detected_length_ft = float(raw_det_l) if raw_det_l and float(raw_det_l) >= 10.0 else fname_l
+
+    entrance_dir: str = parsed.get("entrance_direction", fname_facing)
+    detected_facing: str = _normalize_facing(
+        parsed.get("detected_facing") or entrance_dir,
+        fallback=fname_facing,
+    )
+    if entrance_dir == "Unknown":
+        entrance_dir = detected_facing
+
     raw_setbacks = parsed.get("setbacks", {})
     setbacks = {
         "front": float(raw_setbacks.get("front_ft", 5.0)),
@@ -445,8 +517,8 @@ def analyze_uploaded_house_map(
 
     # --- Feasibility Gate ---
     feasibility = _apply_feasibility_gate(
-        plot_w=plot_width_ft,
-        plot_l=plot_length_ft,
+        plot_w=detected_width_ft,
+        plot_l=detected_length_ft,
         setbacks={
             "front_ft": setbacks["front"],
             "rear_ft":  setbacks["rear"],
@@ -463,7 +535,7 @@ def analyze_uploaded_house_map(
     # --- Build summary text ---
     lines = [
         f"**Uploaded Map Analysis** ({method.upper()})",
-        f"Plot: {plot_width_ft:.1f} ft × {plot_length_ft:.1f} ft  |  Entrance: {entrance_dir}",
+        f"Plot: {detected_width_ft:.1f} ft × {detected_length_ft:.1f} ft  |  Entrance: {detected_facing}",
         f"Setbacks — Front: {setbacks['front']:.1f} ft, Rear: {setbacks['rear']:.1f} ft, "
         f"Left: {setbacks['left']:.1f} ft, Right: {setbacks['right']:.1f} ft",
         "",
@@ -486,9 +558,128 @@ def analyze_uploaded_house_map(
 
     return MapAnalysisReport(
         rooms=rooms,
-        entrance_dir=entrance_dir,
+        entrance_dir=detected_facing,
+        detected_width_ft=detected_width_ft,
+        detected_length_ft=detected_length_ft,
+        detected_facing=detected_facing,
+        detected_rooms=rooms,
         setbacks=setbacks,
         feasibility=feasibility,
         summary_text=summary,
         analysis_method=method,
     )
+
+
+def build_floorplan_from_map_report(
+    map_report: MapAnalysisReport,
+    base_params: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Execute the full uploaded-map build flow:
+    1. Sync detected plot dimensions & facing from map_report.
+    2. Enforce feasibility gate (disable blocked parking/pool/theater; enable feasible upgrades).
+    3. Generate FloorPlan via generate_vastu_layout and audit via run_specialist_team_audit.
+    Returns dict with keys: plot_params, plot_input, floorplan, audit_report, built_items, skipped_items, notice.
+    """
+    from models.house_schema import CompassDirection, PlotInput, UnitType
+    from floorplan_engine import generate_vastu_layout
+    from architectural_team import run_specialist_team_audit
+
+    params = dict(base_params or {})
+    det_w = float(map_report.detected_width_ft or params.get("width", 30.0))
+    det_l = float(map_report.detected_length_ft or params.get("length", 50.0))
+    det_facing_str = _normalize_facing(
+        map_report.detected_facing or map_report.entrance_dir or params.get("facing", "North")
+    )
+    try:
+        facing_enum = CompassDirection(det_facing_str)
+    except Exception:
+        facing_enum = CompassDirection.NORTH
+
+    feas = map_report.feasibility or {}
+    park_dec = feas.get("parking")
+    pool_dec = feas.get("pool")
+    theater_dec = feas.get("theater")
+    stair_dec = feas.get("staircase")
+    corr_dec = feas.get("corridor")
+    balc_dec = feas.get("balcony")
+
+    eff_parking = False if (park_dec is not None and not park_dec.allowed) else bool(params.get("parking", True))
+    eff_pool = False if (pool_dec is not None and not pool_dec.allowed) else bool(params.get("swimming_pool", False))
+    eff_theater = False if (theater_dec is not None and not theater_dec.allowed) else bool(params.get("home_theater", False))
+    eff_floors = max(2, int(params.get("floors", 2))) if (stair_dec and stair_dec.allowed) else int(params.get("floors", 1))
+
+    built_items: List[str] = []
+    skipped_items: List[str] = []
+
+    if corr_dec and corr_dec.allowed:
+        built_items.append("Walking Corridor (3.5–4.5 ft)")
+    if stair_dec and stair_dec.allowed:
+        built_items.append("Staircase + 2nd Floor")
+    if balc_dec and balc_dec.allowed:
+        built_items.append("Balcony")
+    if eff_parking:
+        built_items.append("Car Parking")
+    elif park_dec is not None and not park_dec.allowed:
+        skipped_items.append("Car Parking")
+    if eff_pool:
+        built_items.append("Swimming Pool")
+    elif pool_dec is not None and not pool_dec.allowed:
+        skipped_items.append("Swimming Pool")
+    if eff_theater:
+        built_items.append("Home Theater")
+    elif theater_dec is not None and not theater_dec.allowed:
+        skipped_items.append("Home Theater")
+
+    updated_params = {
+        **params,
+        "width": det_w,
+        "length": det_l,
+        "unit": "Feet",
+        "facing": facing_enum.value,
+        "floors": eff_floors,
+        "parking": eff_parking,
+        "swimming_pool": eff_pool,
+        "home_theater": eff_theater,
+    }
+
+    plot_input = PlotInput(
+        plot_width=det_w,
+        plot_length=det_l,
+        unit=UnitType.FEET,
+        facing=facing_enum,
+        target_bhk=int(updated_params.get("bhk", 3)),
+        target_bathrooms=int(updated_params.get("bathrooms", 3)),
+        target_budget_lakhs=float(updated_params.get("budget_lakhs", 65.0)),
+        include_parking=eff_parking,
+        include_swimming_pool=eff_pool,
+        include_home_theater=eff_theater,
+        include_pooja_room=bool(updated_params.get("pooja_room", True)),
+        floors=eff_floors,
+        budget_tier=str(updated_params.get("tier", "Standard")),
+        interior_style=str(updated_params.get("style", "Neo-Vedic Teak & Brass")),
+    )
+
+    floorplan = generate_vastu_layout(plot_input)
+    audit_report = run_specialist_team_audit(
+        floorplan,
+        budget_lakhs=float(updated_params.get("budget_lakhs", 65.0)),
+        map_report=map_report,
+    )
+
+    built_str = ", ".join(built_items) if built_items else "Core Rooms"
+    skipped_str = ", ".join(skipped_items) if skipped_items else "None"
+    notice = (
+        f"Built from uploaded map ({det_w:.0f}' × {det_l:.0f}', {facing_enum.value} facing) — "
+        f"Built: {built_str} | Skipped (Feasibility Gate): {skipped_str}."
+    )
+
+    return {
+        "plot_params": updated_params,
+        "plot_input": plot_input,
+        "floorplan": floorplan,
+        "audit_report": audit_report,
+        "built_items": built_items,
+        "skipped_items": skipped_items,
+        "notice": notice,
+    }

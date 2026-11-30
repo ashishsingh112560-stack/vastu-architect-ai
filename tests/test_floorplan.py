@@ -600,3 +600,56 @@ def test_python_glb_generation_no_blender(tmp_path):
     # PNG files must exist (may be empty if matplotlib unavailable, but paths returned)
     assert ext_png is not None, "Exterior PNG path not returned"
     assert int_png is not None, "Interior PNG path not returned"
+
+
+def test_uploaded_map_build_flow_20x30():
+    """
+    Uploaded-map build flow on a 20x30 North plan must sync 20x30 dimensions,
+    disable blocked parking/pool, generate a floorplan with corridor & stairs,
+    and return a valid run_specialist_team_audit report.
+    """
+    from map_analyzer import build_floorplan_from_map_report
+
+    tiny_png = bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)
+    report = analyze_uploaded_house_map(
+        uploaded_bytes=tiny_png,
+        filename="existing_20x30_north_plan.png",
+        plot_width_ft=30.0,   # deliberately different from 20x30 in filename
+        plot_length_ft=50.0,
+        requested_extras=["parking", "pool", "theater"],
+    )
+    assert report.detected_width_ft == 20.0
+    assert report.detected_length_ft == 30.0
+    assert report.detected_facing == "North"
+    assert not report.feasibility["parking"].allowed
+    assert not report.feasibility["pool"].allowed
+
+    res = build_floorplan_from_map_report(
+        report,
+        base_params={
+            "width": 30.0,
+            "length": 50.0,
+            "facing": "East",
+            "bhk": 2,
+            "floors": 1,
+            "parking": True,
+            "swimming_pool": True,
+            "home_theater": True,
+        },
+    )
+    assert res["plot_params"]["width"] == 20.0
+    assert res["plot_params"]["length"] == 30.0
+    assert res["plot_params"]["facing"] == "North"
+    assert res["plot_params"]["parking"] is False
+    assert res["plot_params"]["swimming_pool"] is False
+    assert res["plot_params"]["home_theater"] is False
+
+    fp = res["floorplan"]
+    assert fp.num_floors >= 2
+    assert any(_is_corridor(r) for r in fp.rooms), "Expected Walking Corridor in map-built plan"
+    assert any(_is_staircase(r) for r in fp.rooms), "Expected Staircase Core in map-built plan"
+
+    audit = res["audit_report"]
+    assert len(audit.specialists) == 4
+    assert audit.sign_off_html != ""
+    assert "Built from uploaded map (20' × 30', North facing)" in res["notice"]

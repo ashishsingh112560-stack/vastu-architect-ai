@@ -245,10 +245,16 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
         bay_w1 = round(env_w * 0.50, 2)
         bay_w2 = round(env_w - bay_w1, 2)
 
-        l_s = round(env_l * 0.34, 2)
-        corr_l = round(min(1.22, max(1.08, env_l * 0.102)), 2)
-        l_m = round(max(3.38, env_l * 0.305), 2)
-        l_n = round(env_l - l_s - corr_l - l_m, 2)
+        if env_l >= 9.0:
+            l_s = round(env_l * 0.34, 2)
+            corr_l = round(min(1.22, max(1.08, env_l * 0.102)), 2)
+            l_m = round(max(3.38, env_l * 0.305), 2)
+            l_n = round(env_l - l_s - corr_l - l_m, 2)
+        else:
+            l_s = round(env_l * 0.32, 2)
+            corr_l = round(max(0.95, env_l * 0.14), 2)
+            l_m = round(env_l * 0.28, 2)
+            l_n = round(env_l - l_s - corr_l - l_m, 2)
 
         y_south = env_min_y
         y_corr = round(env_min_y + l_s, 2)
