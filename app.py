@@ -25,6 +25,7 @@ from ai_assistant import (
 from vastu_engine import get_zone_summary
 from blender_generator import generate_3d_house_model, find_blender_binary, generate_python_glb_and_dual_views
 from map_analyzer import analyze_uploaded_house_map, build_floorplan_from_map_report
+from building_rules import evaluate_amenity_eligibility
 from architectural_team import run_specialist_team_audit
 from ui_theme import (
     inject_custom_theme,
@@ -262,6 +263,8 @@ def main():
                     include_parking=True, budget_tier="Economy", interior_style="Modern Minimalist"
                 )
                 st.session_state.floorplan = generate_vastu_layout(p_in)
+                for _wk in ("brief_w", "brief_l", "brief_budget", "brief_floors", "brief_park", "brief_pool", "brief_theater", "brief_puja", "side_w", "side_l", "side_floors", "side_park", "side_pool", "side_theater"):
+                    st.session_state.pop(_wk, None)
                 st.rerun()
 
         with qc2:
@@ -285,6 +288,8 @@ def main():
                     include_parking=True, budget_tier="Standard", interior_style="Neo-Vedic Teak & Brass"
                 )
                 st.session_state.floorplan = generate_vastu_layout(p_in)
+                for _wk in ("brief_w", "brief_l", "brief_budget", "brief_floors", "brief_park", "brief_pool", "brief_theater", "brief_puja", "side_w", "side_l", "side_floors", "side_park", "side_pool", "side_theater"):
+                    st.session_state.pop(_wk, None)
                 st.rerun()
 
         with qc3:
@@ -309,6 +314,8 @@ def main():
                     budget_tier="Premium", interior_style="Neo-Vedic Teak & Brass"
                 )
                 st.session_state.floorplan = generate_vastu_layout(p_in)
+                for _wk in ("brief_w", "brief_l", "brief_budget", "brief_floors", "brief_park", "brief_pool", "brief_theater", "brief_puja", "side_w", "side_l", "side_floors", "side_park", "side_pool", "side_theater"):
+                    st.session_state.pop(_wk, None)
                 st.rerun()
 
     prompt_to_run = preset_triggered or (ai_prompt_val if ai_submit_btn else None)
@@ -419,21 +426,66 @@ def main():
             inferred_tier = "Premium"
 
     st.markdown("<div style='font-family: JetBrains Mono, monospace; font-size: 0.70rem; color: #8E95A2; text-transform: uppercase; margin-top: 4px; margin-bottom: 6px;'>Included Rooms & Amenities</div>", unsafe_allow_html=True)
+    _brief_w_ft = brief_w * 3.28084 if active_unit == UnitType.METERS else brief_w
+    _brief_l_ft = brief_l * 3.28084 if active_unit == UnitType.METERS else brief_l
+    _elig = evaluate_amenity_eligibility(
+        plot_width_ft=_brief_w_ft,
+        plot_length_ft=_brief_l_ft,
+        floors=brief_floors,
+        target_budget_lakhs=brief_budget,
+        map_report=st.session_state.get("map_report"),
+    )
+    for _ek, _wkey in (("parking", "brief_park"), ("pool", "brief_pool"), ("theater", "brief_theater"), ("pooja", "brief_puja")):
+        if not _elig[_ek]["eligible"]:
+            st.session_state[_wkey] = False
+
     am_c1, am_c2, am_c3, am_c4 = st.columns(4)
     with am_c1:
-        brief_parking = st.checkbox(f"🚗 Car Parking ({'✓ Active' if brief_budget >= 25 else '≥ ₹25L'})", value=bool(params.get("parking", True)), key="brief_park")
+        _p_ok = _elig["parking"]["eligible"]
+        brief_parking = st.checkbox(
+            "🚗 Car Parking (✓ Eligible)" if _p_ok else f"🔒 Car Parking ({_elig['parking']['reason']})",
+            value=bool(params.get("parking", True)) if _p_ok else False,
+            disabled=not _p_ok,
+            help="Unlocks at ≥ 22' wide, ≥ 900 sq.ft plot (with ≥ 9'×15' setback if map uploaded) and ≥ ₹25L budget.",
+            key="brief_park",
+        )
     with am_c2:
-        brief_pool = st.checkbox(f"🏊 Swimming Pool ({'✓ Active' if brief_budget >= 60 else '≥ ₹60L'})", value=bool(params.get("swimming_pool", False)), key="brief_pool")
+        _pl_ok = _elig["pool"]["eligible"]
+        brief_pool = st.checkbox(
+            "🏊 Swimming Pool (✓ Eligible)" if _pl_ok else f"🔒 Swimming Pool ({_elig['pool']['reason']})",
+            value=bool(params.get("swimming_pool", False)) if _pl_ok else False,
+            disabled=not _pl_ok,
+            help="Unlocks at ≥ 1,600 sq.ft plot, ≥ 32' wide (≥ 10'×18' North/NE setback if map uploaded) and ≥ ₹60L budget.",
+            key="brief_pool",
+        )
     with am_c3:
-        brief_theater = st.checkbox(f"🎬 Home Cinema ({'✓ Active' if brief_budget >= 90 else '≥ ₹90L'})", value=bool(params.get("home_theater", False)), key="brief_theater")
+        _th_ok = _elig["theater"]["eligible"]
+        brief_theater = st.checkbox(
+            "🎬 Home Cinema (✓ Eligible)" if _th_ok else f"🔒 Home Cinema ({_elig['theater']['reason']})",
+            value=bool(params.get("home_theater", False)) if _th_ok else False,
+            disabled=not _th_ok,
+            help="Unlocks at ≥ 1,800 sq.ft BUA (or ≥ 1,400 sq.ft 2-storey) and ≥ ₹90L budget.",
+            key="brief_theater",
+        )
     with am_c4:
-        brief_puja = st.checkbox("🕉️ Sacred Pooja Room", value=bool(params.get("pooja_room", True)), key="brief_puja")
+        _pj_ok = _elig["pooja"]["eligible"]
+        brief_puja = st.checkbox(
+            "🕉️ Sacred Pooja Room (✓ Eligible)" if _pj_ok else f"🔒 Sacred Pooja Room ({_elig['pooja']['reason']})",
+            value=bool(params.get("pooja_room", True)) if _pj_ok else False,
+            disabled=not _pj_ok,
+            help="Unlocks at ≥ 500 sq.ft plot and ≥ ₹18L budget.",
+            key="brief_puja",
+        )
 
     btn_row_c1, btn_row_c2 = st.columns([3.2, 1.8])
     with btn_row_c2:
         apply_config_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="brief_apply_btn")
 
     if apply_config_btn:
+        _eff_park = bool(brief_parking and _elig["parking"]["eligible"])
+        _eff_pool = bool(brief_pool and _elig["pool"]["eligible"])
+        _eff_theater = bool(brief_theater and _elig["theater"]["eligible"])
+        _eff_puja = bool(brief_puja and _elig["pooja"]["eligible"])
         st.session_state.plot_params = {
             "width": brief_w,
             "length": brief_l,
@@ -443,10 +495,10 @@ def main():
             "bathrooms": brief_baths,
             "floors": brief_floors,
             "budget_lakhs": brief_budget,
-            "parking": brief_parking,
-            "swimming_pool": brief_pool,
-            "home_theater": brief_theater,
-            "pooja_room": brief_puja,
+            "parking": _eff_park,
+            "swimming_pool": _eff_pool,
+            "home_theater": _eff_theater,
+            "pooja_room": _eff_puja,
             "tier": inferred_tier,
             "style": params.get("style", DEFAULT_STYLE)
         }
@@ -459,10 +511,10 @@ def main():
             target_bathrooms=brief_baths,
             target_budget_lakhs=brief_budget,
             floors=brief_floors,
-            include_parking=brief_parking,
-            include_swimming_pool=brief_pool,
-            include_home_theater=brief_theater,
-            include_pooja_room=brief_puja,
+            include_parking=_eff_park,
+            include_swimming_pool=_eff_pool,
+            include_home_theater=_eff_theater,
+            include_pooja_room=_eff_puja,
             budget_tier=inferred_tier,
             interior_style=params.get("style", DEFAULT_STYLE)
         )
@@ -521,9 +573,40 @@ def main():
             format_func=lambda x: f"{x} Storey{'s' if x > 1 else ' (Ground Only)'}",
             key="side_floors"
         )
-        include_parking = st.checkbox("Include Car Parking / Porch", value=bool(params.get("parking", True)), key="side_park")
-        include_pool_s = st.checkbox("Include Swimming Pool", value=bool(params.get("swimming_pool", False)), key="side_pool")
-        include_theater_s = st.checkbox("Include Home Movie Theater", value=bool(params.get("home_theater", False)), key="side_theater")
+        _side_w_ft = plot_w * 3.28084 if s_unit == UnitType.METERS else plot_w
+        _side_l_ft = plot_l * 3.28084 if s_unit == UnitType.METERS else plot_l
+        _side_elig = evaluate_amenity_eligibility(
+            plot_width_ft=_side_w_ft,
+            plot_length_ft=_side_l_ft,
+            floors=num_floors,
+            target_budget_lakhs=float(params.get("budget_lakhs", 65.0)),
+            map_report=st.session_state.get("map_report"),
+        )
+        for _ek, _wkey in (("parking", "side_park"), ("pool", "side_pool"), ("theater", "side_theater")):
+            if not _side_elig[_ek]["eligible"]:
+                st.session_state[_wkey] = False
+
+        include_parking = st.checkbox(
+            "🚗 Car Parking (✓ Eligible)" if _side_elig["parking"]["eligible"] else f"🔒 Car Parking ({_side_elig['parking']['reason']})",
+            value=bool(params.get("parking", True)) if _side_elig["parking"]["eligible"] else False,
+            disabled=not _side_elig["parking"]["eligible"],
+            help="Unlocks at ≥ 22' wide, ≥ 900 sq.ft plot and ≥ ₹25L budget.",
+            key="side_park",
+        )
+        include_pool_s = st.checkbox(
+            "🏊 Swimming Pool (✓ Eligible)" if _side_elig["pool"]["eligible"] else f"🔒 Swimming Pool ({_side_elig['pool']['reason']})",
+            value=bool(params.get("swimming_pool", False)) if _side_elig["pool"]["eligible"] else False,
+            disabled=not _side_elig["pool"]["eligible"],
+            help="Unlocks at ≥ 1,600 sq.ft plot, ≥ 32' wide and ≥ ₹60L budget.",
+            key="side_pool",
+        )
+        include_theater_s = st.checkbox(
+            "🎬 Home Cinema (✓ Eligible)" if _side_elig["theater"]["eligible"] else f"🔒 Home Cinema ({_side_elig['theater']['reason']})",
+            value=bool(params.get("home_theater", False)) if _side_elig["theater"]["eligible"] else False,
+            disabled=not _side_elig["theater"]["eligible"],
+            help="Unlocks at ≥ 1,800 sq.ft BUA (or ≥ 1,400 sq.ft 2-storey) and ≥ ₹90L budget.",
+            key="side_theater",
+        )
 
         tier_opts = ["Economy", "Standard", "Premium"]
         curr_tier = params.get("tier", "Standard")
@@ -633,6 +716,9 @@ def main():
 
     # Handle manual sidebar regeneration
     if generate_btn:
+        _eff_s_park = bool(include_parking and _side_elig["parking"]["eligible"])
+        _eff_s_pool = bool(include_pool_s and _side_elig["pool"]["eligible"])
+        _eff_s_theater = bool(include_theater_s and _side_elig["theater"]["eligible"])
         st.session_state.plot_params = {
             "width": plot_w,
             "length": plot_l,
@@ -642,9 +728,9 @@ def main():
             "bathrooms": params.get("bathrooms", 3),
             "floors": num_floors,
             "budget_lakhs": params.get("budget_lakhs", 65.0),
-            "parking": include_parking,
-            "swimming_pool": include_pool_s,
-            "home_theater": include_theater_s,
+            "parking": _eff_s_park,
+            "swimming_pool": _eff_s_pool,
+            "home_theater": _eff_s_theater,
             "pooja_room": params.get("pooja_room", True),
             "tier": budget_tier,
             "style": interior_style
@@ -658,9 +744,9 @@ def main():
             target_bathrooms=params.get("bathrooms", 3),
             target_budget_lakhs=params.get("budget_lakhs", 65.0),
             floors=num_floors,
-            include_parking=include_parking,
-            include_swimming_pool=include_pool_s,
-            include_home_theater=include_theater_s,
+            include_parking=_eff_s_park,
+            include_swimming_pool=_eff_s_pool,
+            include_home_theater=_eff_s_theater,
             include_pooja_room=params.get("pooja_room", True),
             budget_tier=budget_tier,
             interior_style=interior_style,

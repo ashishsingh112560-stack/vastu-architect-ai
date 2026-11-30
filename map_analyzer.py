@@ -291,6 +291,14 @@ def _apply_feasibility_gate(
     left_setback  = setbacks.get("left_ft",  0.0)
     right_setback = setbacks.get("right_ft", 0.0)
 
+    from building_rules import evaluate_amenity_eligibility
+    base_elig = evaluate_amenity_eligibility(
+        plot_width_ft=plot_w,
+        plot_length_ft=plot_l,
+        floors=2 if has_staircase else 1,
+        target_budget_lakhs=95.0,  # map-only gate evaluates land & setbacks; budget checked in studio
+    )
+
     decisions: Dict[str, FeasibilityDecision] = {}
 
     # --- Car Parking ---
@@ -298,7 +306,7 @@ def _apply_feasibility_gate(
         free_front = front_setback
         free_side  = max(left_setback, right_setback)
         fits_front = (plot_w >= _MIN_PARKING_WIDTH) and (free_front >= _MIN_PARKING_SD)
-        fits_side  = (free_side >= _MIN_PARKING_SW)
+        fits_side  = (free_side >= _MIN_PARKING_SW) and base_elig["parking"]["land_ok"]
         if fits_front or fits_side:
             decisions["parking"] = FeasibilityDecision(
                 item="Car Parking",
@@ -323,7 +331,7 @@ def _apply_feasibility_gate(
         rear_setback = setbacks.get("rear_ft", 0.0)
         north_clear_w = max(left_setback, right_setback)
         north_clear_d = rear_setback
-        area_ok  = plot_area >= _MIN_POOL_AREA
+        area_ok  = base_elig["pool"]["land_ok"] and (plot_area >= _MIN_POOL_AREA)
         space_ok = (north_clear_w >= _MIN_POOL_SETBACK_W) and (north_clear_d >= _MIN_POOL_SETBACK_D)
         if area_ok and space_ok:
             decisions["pool"] = FeasibilityDecision(

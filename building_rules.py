@@ -162,3 +162,139 @@ def evaluate_nbc_compliance(plot: PlotInput, rooms: List[Room], total_builtup: f
         )
 
     return audits
+
+
+def evaluate_amenity_eligibility(
+    plot_width_ft: float,
+    plot_length_ft: float,
+    floors: int = 2,
+    target_budget_lakhs: float = 65.0,
+    map_report: Any = None,
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Single Shared Land + Budget Amenity Eligibility Gate.
+    Evaluates whether Car Parking, Swimming Pool, Home Cinema, and Pooja Room
+    are physically and financially eligible on the given plot.
+
+    Returns dict keyed by {"parking", "pool", "theater", "pooja"} with:
+      {"eligible": bool, "land_ok": bool, "budget_ok": bool, "reason": str}
+    """
+    pw = float(plot_width_ft or 0.0)
+    pl = float(plot_length_ft or 0.0)
+    fl = max(1, int(floors or 1))
+    budget = float(target_budget_lakhs or 0.0)
+    plot_area = pw * pl
+    estimated_bua = plot_area * 0.65 * fl
+
+    sb = getattr(map_report, "setbacks", None) or {}
+    feas = getattr(map_report, "feasibility", None) or {}
+
+    def _build_reason(
+        ok_msg: str,
+        land_ok: bool,
+        budget_ok: bool,
+        land_shortfall: str,
+        budget_shortfall: str,
+    ) -> str:
+        if land_ok and budget_ok:
+            return ok_msg
+        parts = []
+        if not land_ok:
+            parts.append(land_shortfall)
+        if not budget_ok:
+            parts.append(budget_shortfall)
+        return "Needs " + " & ".join(parts)
+
+    # 1. Car Parking / Porch
+    park_land_ok = (pw >= 22.0) and (plot_area >= 900.0)
+    park_land_msg = "≥ 22' wide & ≥ 900 sq.ft plot"
+    if map_report is not None:
+        front_sb = float(sb.get("front", 0.0))
+        side_sb = max(float(sb.get("left", 0.0)), float(sb.get("right", 0.0)))
+        sb_ok = (front_sb >= 15.0) or (side_sb >= 9.0 and pl >= 15.0)
+        dec = feas.get("parking")
+        if (dec is not None and not dec.allowed) or not sb_ok:
+            park_land_ok = False
+            park_land_msg = "Setback < 9'×15' on uploaded map"
+    park_budget_ok = budget >= 25.0
+    parking_res = {
+        "eligible": park_land_ok and park_budget_ok,
+        "land_ok": park_land_ok,
+        "budget_ok": park_budget_ok,
+        "reason": _build_reason(
+            "Eligible",
+            park_land_ok,
+            park_budget_ok,
+            park_land_msg,
+            "≥ ₹25L budget",
+        ),
+    }
+
+    # 2. Swimming Pool
+    pool_land_ok = (plot_area >= 1600.0) and (pw >= 32.0)
+    pool_land_msg = "≥ 1,600 sq.ft & ≥ 32' wide"
+    if map_report is not None:
+        rear_sb = float(sb.get("rear", 0.0))
+        side_sb = max(float(sb.get("left", 0.0)), float(sb.get("right", 0.0)))
+        dec = feas.get("pool")
+        if (dec is not None and not dec.allowed) or not (side_sb >= 10.0 and rear_sb >= 18.0):
+            pool_land_ok = False
+            pool_land_msg = "≥ 1,600 sq.ft & ≥ 10'×18' NE setback"
+    pool_budget_ok = budget >= 60.0
+    pool_res = {
+        "eligible": pool_land_ok and pool_budget_ok,
+        "land_ok": pool_land_ok,
+        "budget_ok": pool_budget_ok,
+        "reason": _build_reason(
+            "Eligible",
+            pool_land_ok,
+            pool_budget_ok,
+            pool_land_msg,
+            "≥ ₹60L budget",
+        ),
+    }
+
+    # 3. Home Cinema / Movie Theater
+    theater_land_ok = (estimated_bua >= 1800.0) or (plot_area >= 1400.0 and fl >= 2)
+    theater_land_msg = "≥ 1,800 sq.ft BUA (or ≥ 1,400 sq.ft 2-storey)"
+    if map_report is not None:
+        dec = feas.get("theater")
+        if dec is not None and not dec.allowed:
+            theater_land_ok = False
+            theater_land_msg = "≥ 1,800 sq.ft BUA on uploaded map"
+    theater_budget_ok = budget >= 90.0
+    theater_res = {
+        "eligible": theater_land_ok and theater_budget_ok,
+        "land_ok": theater_land_ok,
+        "budget_ok": theater_budget_ok,
+        "reason": _build_reason(
+            "Eligible",
+            theater_land_ok,
+            theater_budget_ok,
+            theater_land_msg,
+            "≥ ₹90L budget",
+        ),
+    }
+
+    # 4. Sacred Pooja Room
+    pooja_land_ok = plot_area >= 500.0
+    pooja_budget_ok = budget >= 18.0
+    pooja_res = {
+        "eligible": pooja_land_ok and pooja_budget_ok,
+        "land_ok": pooja_land_ok,
+        "budget_ok": pooja_budget_ok,
+        "reason": _build_reason(
+            "Eligible",
+            pooja_land_ok,
+            pooja_budget_ok,
+            "≥ 500 sq.ft plot",
+            "≥ ₹18L budget",
+        ),
+    }
+
+    return {
+        "parking": parking_res,
+        "pool": pool_res,
+        "theater": theater_res,
+        "pooja": pooja_res,
+    }

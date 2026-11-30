@@ -706,3 +706,45 @@ def test_living_bath_minimums_and_4_specialist_pass(plot_w, plot_l, bhk):
         for iss in sp.issues:
             assert "roomtype." not in iss.message.lower(), f"Raw enum in message: {iss.message}"
         assert "roomtype." not in sp.notes.lower(), f"Raw enum in notes: {sp.notes}"
+
+
+def test_amenity_eligibility_land_budget_and_map_locks():
+    """
+    Verify evaluate_amenity_eligibility enforces both land and budget thresholds:
+    - 30x50 ft (1,500 sq.ft) @ ₹55L locks Swimming Pool (land+budget) & Home Cinema (budget)
+    - 40x60 ft (2,400 sq.ft) @ ₹110L unlocks both
+    - Compact 20x30 uploaded map forces Car Parking eligible == False
+    """
+    from building_rules import evaluate_amenity_eligibility
+
+    # 30x50 @ ₹55L
+    elig_std = evaluate_amenity_eligibility(30.0, 50.0, floors=2, target_budget_lakhs=55.0)
+    assert elig_std["parking"]["eligible"] is True
+    assert elig_std["pooja"]["eligible"] is True
+    assert elig_std["pool"]["eligible"] is False
+    assert elig_std["pool"]["land_ok"] is False
+    assert elig_std["pool"]["budget_ok"] is False
+    assert elig_std["theater"]["eligible"] is False
+    assert elig_std["theater"]["budget_ok"] is False
+
+    # 40x60 @ ₹110L
+    elig_lux = evaluate_amenity_eligibility(40.0, 60.0, floors=3, target_budget_lakhs=110.0)
+    assert elig_lux["parking"]["eligible"] is True
+    assert elig_lux["pool"]["eligible"] is True
+    assert elig_lux["theater"]["eligible"] is True
+    assert elig_lux["pooja"]["eligible"] is True
+
+    # Compact 20x30 uploaded map blocks Car Parking even with sufficient budget
+    tiny_png = bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)
+    compact_map = analyze_uploaded_house_map(
+        uploaded_bytes=tiny_png,
+        filename="compact_20x30_north.png",
+        plot_width_ft=20.0,
+        plot_length_ft=30.0,
+        requested_extras=["parking", "pool"],
+    )
+    elig_map = evaluate_amenity_eligibility(
+        20.0, 30.0, floors=2, target_budget_lakhs=80.0, map_report=compact_map
+    )
+    assert elig_map["parking"]["eligible"] is False
+    assert elig_map["pool"]["eligible"] is False
