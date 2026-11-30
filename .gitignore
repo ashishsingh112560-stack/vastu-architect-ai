@@ -8,6 +8,7 @@ ENV/
 .env
 .env.local
 !.env.example
+.streamlit/secrets.toml
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

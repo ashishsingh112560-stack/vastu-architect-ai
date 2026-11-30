@@ -10,6 +10,7 @@ Strictly Enforces our 5-Token Architectural Design System:
 from __future__ import annotations
 import os
 import json
+import shutil
 import pandas as pd
 import streamlit as st
 
@@ -904,15 +905,35 @@ def main():
         glb_model_path = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
         blend_file_path = os.path.join(os.getcwd(), f"{floorplan.id}_scene.blend")
 
+        blender_exe = shutil.which("blender")
+        blender_candidate = find_blender_binary() if blender_exe is None else blender_exe
+        blender_available = bool(blender_exe) or (
+            isinstance(blender_candidate, str)
+            and os.path.isabs(blender_candidate)
+            and os.path.exists(blender_candidate)
+        )
+
         btn_col1, btn_col2 = st.columns([2, 1])
         with btn_col1:
-            blender_path = find_blender_binary()
-            st.info(f"⚡ **Blender Raytracer:** Detected at `{blender_path}`")
+            if blender_available:
+                blender_path = blender_exe or blender_candidate
+                st.info(f"⚡ **Blender Raytracer:** Detected at `{blender_path}`")
+            else:
+                blender_path = None
+                st.info(
+                    "☁️ **Three.js WebGL 3D Engine Active:** Local `blender` CLI binary is not installed in this server environment. "
+                    "The 3-Window Synchronized WebGL Studio above handles all interactive 3D modeling cleanly."
+                )
         with btn_col2:
             st.write("")
-            gen_3d_btn = st.button("🏗️ Render High-Res Dual Views & Export GLB", type="primary", use_container_width=True)
+            gen_3d_btn = st.button(
+                "🏗️ Render High-Res Dual Views & Export GLB",
+                type="primary",
+                use_container_width=True,
+                disabled=not blender_available
+            )
 
-        if gen_3d_btn:
+        if gen_3d_btn and blender_available and blender_path:
             with st.spinner("Executing headless Blender to extrude geometry, place modern 3D furniture, apply PBR materials, and render dual views..."):
                 fp_dict = json.loads(floorplan.model_dump_json())
                 success, output_log = generate_3d_house_model(

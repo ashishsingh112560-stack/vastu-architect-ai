@@ -20,11 +20,27 @@ from models.house_schema import PlotInput, CompassDirection, UnitType, FloorPlan
 
 load_dotenv()
 
-# Read LLM Configuration from .env
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_HOST") or "http://localhost:11434"
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+def _get_secret(key: str, default: Optional[str] = None) -> Optional[str]:
+    """Reads configuration from Streamlit st.secrets first when available, falling back to os.getenv."""
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and key in st.secrets:
+            val = str(st.secrets[key]).strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    val = os.getenv(key)
+    return val.strip() if isinstance(val, str) and val.strip() else default
+
+
+# Read LLM Configuration (st.secrets -> .env / os.getenv)
+LLM_PROVIDER = (_get_secret("LLM_PROVIDER", "gemini") or "gemini").lower()
+OLLAMA_BASE_URL = _get_secret("OLLAMA_BASE_URL") or _get_secret("OLLAMA_HOST") or "http://localhost:11434"
+OLLAMA_MODEL = _get_secret("OLLAMA_MODEL", "qwen2.5:7b") or "qwen2.5:7b"
+GEMINI_API_KEY = _get_secret("GEMINI_API_KEY")
+GEMINI_MODEL = _get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
 
 PREFERRED_OLLAMA_MODELS = [OLLAMA_MODEL, "qwen2.5:7b", "llama3.1:8b", "qwen2.5", "llama3.1", "mistral"]
 
@@ -43,10 +59,13 @@ PLOT_INPUT_SCHEMA: Dict[str, Any] = {
             ]
         },
         "floors": {"type": "integer", "description": "Number of storeys: 1 for single/ground, 2 for duplex, 3 for triplex"},
-        "bedrooms": {"type": "integer", "description": "Number of bedrooms / BHK count (1 to 5)"},
+        "bedrooms": {"type": "integer", "description": "Number of bedrooms / BHK count (1 to 6)"},
         "bathrooms": {"type": "integer", "description": "Number of bathrooms"},
         "parking": {"type": "boolean", "description": "Whether dedicated car parking/porch is needed"},
         "pooja_room": {"type": "boolean", "description": "Whether dedicated pooja room is requested"},
+        "include_swimming_pool": {"type": "boolean", "description": "Whether a swimming pool is requested"},
+        "include_home_theater": {"type": "boolean", "description": "Whether a home movie theater/cinema is requested"},
+        "target_budget_lakhs": {"type": "number", "description": "Target construction budget in INR Lakhs"},
         "budget_tier": {"type": "string", "enum": ["Economy", "Standard", "Premium"]},
         "interior_style": {
             "type": "string",
@@ -66,8 +85,16 @@ PLOT_INPUT_SCHEMA: Dict[str, Any] = {
 }
 
 SYSTEM_EXTRACTION_PROMPT = (
-    "You are an expert Vedic architectural assistant. Extract plot and house parameters from the user's description. "
-    "Output strictly conforming to the requested JSON schema. Never include conversational text outside JSON."
+    "You are an expert Vedic architectural assistant. Extract plot and house parameters from the user's description "
+    "into a SINGLE FLAT JSON object with exact top-level keys: "
+    "plot_width (number), plot_length (number), unit ('feet' or 'meters'), "
+    "facing ('North'|'East'|'South'|'West'|'North-East'|'North-West'|'South-East'|'South-West'), "
+    "floors (integer 1-3), bedrooms (integer 1-6), bathrooms (integer 1-6), "
+    "parking (boolean), pooja_room (boolean), include_swimming_pool (boolean), "
+    "include_home_theater (boolean), target_budget_lakhs (number), "
+    "budget_tier ('Economy'|'Standard'|'Premium'), "
+    "interior_style ('Neo-Vedic Teak & Brass'|'Modern Minimalist'|'Contemporary Indian'|'Warm Japandi'). "
+    "Output ONLY flat valid JSON matching those exact top-level keys."
 )
 
 
@@ -120,28 +147,54 @@ def _call_ollama_chat(
     return None
 
 
-def _call_gemini(prompt: str, system_prompt: str, json_mode: bool = False) -> Optional[str]:
-    """Attempts generation via Google Gemini API (gemini-2.5-flash)."""
-    api_key = GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
+def _call_gemini(
+    prompt: str,
+    system_prompt: str,
+    json_mode: bool = False,
+    response_schema: Optional[Dict[str, Any]] = None
+) -> Optional[str]:
+    """
+    Attempts generation via Google Gemini API using google-genai SDK.
+    Reads GEMINI_API_KEY and GEMINI_MODEL from st.secrets / env, defaulting to
+    gemini-3.5-flash-lite with gemini-3.8-flash (and 2.5-flash) fallback cascade.
+    """
+    api_key = _get_secret("GEMINI_API_KEY") or GEMINI_API_KEY
     if not api_key or api_key == "your_free_google_ai_studio_key_here":
         return None
+
+    primary_model = _get_secret("GEMINI_MODEL", GEMINI_MODEL) or "gemini-3.5-flash-lite"
+    candidate_models = []
+    for m in (primary_model, "gemini-3.8-flash", "gemini-2.5-flash"):
+        if m and m not in candidate_models:
+            candidate_models.append(m)
+
     try:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        config = types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            response_mime_type="application/json" if json_mode else "text/plain"
-        )
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config=config
-        )
-        return response.text.strip()
+        config_kwargs: Dict[str, Any] = {
+            "system_instruction": system_prompt,
+            "response_mime_type": "application/json" if json_mode else "text/plain",
+        }
+        if json_mode and response_schema is not None:
+            config_kwargs["response_schema"] = response_schema
+        config = types.GenerateContentConfig(**config_kwargs)
+
+        for model_name in candidate_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=config
+                )
+                if response and getattr(response, "text", None):
+                    return response.text.strip()
+            except Exception:
+                continue
     except Exception:
         return None
+    return None
 
 
 def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
@@ -177,7 +230,7 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
         facing = facing_map.get(facing_raw.lower(), CompassDirection.EAST)
 
         bhk = int(d.get("bedrooms") or d.get("target_bhk") or 2)
-        bhk = max(1, min(5, bhk))
+        bhk = max(1, min(6, bhk))
 
         floors = int(d.get("floors", 1))
         floors = max(1, min(3, floors))
@@ -186,8 +239,10 @@ def _parse_json_to_plot_input(raw_json: Optional[str]) -> Optional[PlotInput]:
         pool = bool(d.get("include_swimming_pool", False) or d.get("pool", False))
         theater = bool(d.get("include_home_theater", False) or d.get("theater", False))
         puja = bool(d.get("include_pooja_room", True) if "include_pooja_room" in d else d.get("pooja_room", True))
-        budget_lakhs = float(d.get("target_budget_lakhs", 65.0))
-        baths = int(d.get("bathrooms") or d.get("target_bathrooms") or min(bhk, 4))
+        raw_budget = d.get("target_budget_lakhs")
+        budget_lakhs = float(raw_budget) if raw_budget is not None else 65.0
+        budget_lakhs = max(15.0, min(500.0, budget_lakhs))
+        baths = max(1, min(6, int(d.get("bathrooms") or d.get("target_bathrooms") or min(bhk, 4))))
 
         tier_raw = str(d.get("budget_tier", "Standard")).capitalize()
         tier = tier_raw if tier_raw in ["Economy", "Standard", "Premium"] else "Standard"
@@ -328,15 +383,38 @@ def _parse_heuristic(prompt: str) -> PlotInput:
     )
 
 
+def _call_llm_cascade(
+    prompt: str,
+    system_prompt: str,
+    format_schema: Optional[Union[str, Dict[str, Any]]] = None,
+    json_mode: bool = False,
+    timeout: float = 20.0
+) -> Optional[str]:
+    """
+    Executes cloud-safe LLM cascade respecting LLM_PROVIDER (st.secrets -> env):
+    - If 'gemini': Gemini -> Ollama (if reachable locally) -> None
+    - If 'ollama': Ollama (if reachable locally) -> Gemini -> None
+    """
+    provider = (_get_secret("LLM_PROVIDER", LLM_PROVIDER) or "gemini").lower()
+    if provider == "ollama":
+        res = _call_ollama_chat(prompt, system_prompt, format_schema=format_schema, timeout=timeout)
+        if res:
+            return res
+        return _call_gemini(prompt, system_prompt, json_mode=json_mode)
+
+    res = _call_gemini(prompt, system_prompt, json_mode=json_mode)
+    if res:
+        return res
+    return _call_ollama_chat(prompt, system_prompt, format_schema=format_schema, timeout=timeout)
+
+
 def parse_natural_language_requirements(prompt: str) -> PlotInput:
     """
     Parses unstructured client statements into structured PlotInput.
-    Respects LLM_PROVIDER from .env:
-      1. When LLM_PROVIDER=ollama: calls local Ollama /api/chat with structured schema
-      2. When LLM_PROVIDER=gemini: calls Google Gemini API
-      3. Fallback: intelligent offline heuristic regex parser
+    Uses the cloud-safe Gemini <-> Ollama cascade and falls back to offline regex heuristics.
     """
-    if LLM_PROVIDER == "ollama":
+    provider = (_get_secret("LLM_PROVIDER", LLM_PROVIDER) or "gemini").lower()
+    if provider == "ollama":
         raw_ollama = _call_ollama_chat(
             prompt=prompt,
             system_prompt=SYSTEM_EXTRACTION_PROMPT,
@@ -347,37 +425,33 @@ def parse_natural_language_requirements(prompt: str) -> PlotInput:
         if parsed:
             return parsed
 
-        # Alternate: Gemini
-        raw_gemini = _call_gemini(prompt, SYSTEM_EXTRACTION_PROMPT, json_mode=True)
+        raw_gemini = _call_gemini(prompt, SYSTEM_EXTRACTION_PROMPT, json_mode=True, response_schema=PLOT_INPUT_SCHEMA)
+        parsed_gem = _parse_json_to_plot_input(raw_gemini)
+        if parsed_gem:
+            return parsed_gem
+    else:
+        raw_gemini = _call_gemini(prompt, SYSTEM_EXTRACTION_PROMPT, json_mode=True, response_schema=PLOT_INPUT_SCHEMA)
         parsed_gem = _parse_json_to_plot_input(raw_gemini)
         if parsed_gem:
             return parsed_gem
 
-    elif LLM_PROVIDER == "gemini":
-        raw_gemini = _call_gemini(prompt, SYSTEM_EXTRACTION_PROMPT, json_mode=True)
-        parsed_gem = _parse_json_to_plot_input(raw_gemini)
-        if parsed_gem:
-            return parsed_gem
-
-        # Alternate: Ollama
         raw_ollama = _call_ollama_chat(
             prompt=prompt,
             system_prompt=SYSTEM_EXTRACTION_PROMPT,
             format_schema=PLOT_INPUT_SCHEMA,
-            timeout=25.0
+            timeout=15.0
         )
         parsed = _parse_json_to_plot_input(raw_ollama)
         if parsed:
             return parsed
 
-    # Safety Fallback
     return _parse_heuristic(prompt)
 
 
 def explain_design_choices(floorplan: FloorPlan) -> str:
     """
     Generates architectural and Vastu justification for the client.
-    Tries Ollama -> Gemini -> Offline synthesis.
+    Tries configured primary provider -> alternate -> Offline synthesis.
     """
     sys_prompt = (
         "You are an Indian Master Architect & Vastu Shastra Consultant. Write a concise, professional "
@@ -390,14 +464,9 @@ def explain_design_choices(floorplan: FloorPlan) -> str:
         f"Rooms: {', '.join([f'{r.name} ({r.zone.value}, Level {r.floor})' for r in floorplan.rooms])}"
     )
 
-    if LLM_PROVIDER == "ollama":
-        res = _call_ollama_chat(user_prompt, sys_prompt, timeout=20.0)
-        if res:
-            return res
-    elif LLM_PROVIDER == "gemini":
-        res = _call_gemini(user_prompt, sys_prompt)
-        if res:
-            return res
+    llm_res = _call_llm_cascade(user_prompt, sys_prompt, json_mode=False, timeout=20.0)
+    if llm_res:
+        return llm_res
 
     # High-Quality Offline Synthesis
     p = floorplan.plot
@@ -446,11 +515,7 @@ def explain_and_optimize_vastu(
         f"Key Optimizations Performed:\n- " + "\n- ".join(optimizations)
     )
 
-    llm_explanation = None
-    if LLM_PROVIDER == "ollama":
-        llm_explanation = _call_ollama_chat(user_prompt, system_prompt, timeout=20.0)
-    elif LLM_PROVIDER == "gemini":
-        llm_explanation = _call_gemini(user_prompt, system_prompt)
+    llm_explanation = _call_llm_cascade(user_prompt, system_prompt, json_mode=False, timeout=20.0)
 
     if not llm_explanation:
         opt_bullets = "\n".join([f"- {opt}" for opt in optimizations])
