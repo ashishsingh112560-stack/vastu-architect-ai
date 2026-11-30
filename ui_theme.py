@@ -794,6 +794,11 @@ def inject_landing_chrome(view_mode: str = "landing"):
         margin: 0 !important;
         padding: 0 !important;
     }
+    html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        background: #EAE0C8 !important;
+    }
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
     [data-testid="stMainBlockContainer"], [data-testid="stAppViewBlockContainer"],
     .main .block-container, [data-testid="stVerticalBlock"],

@@ -9,7 +9,7 @@ from __future__ import annotations
 import streamlit.components.v1 as components
 
 
-def render_landing_showcase(height: int = 860):
+def render_landing_showcase(height: int = 2250):
     """
     Renders the 3-Phase editorial architectural landing showcase inside Streamlit:
     - Phase 1: 100vh Precision Curtain Preloader (SVG Mandala draw + 000-100% counter + masked Syne lines + Skip Intro)
@@ -31,10 +31,11 @@ def render_landing_showcase(height: int = 860):
         :root {
             --obsidian: #EAE0C8;
             --vellum: #1E1B18;
-            --slate: #665E52;
+            --vellum-card: #F6F1E3;
+            --slate: #4A4339;
             --terracotta: #B84A27;
             --brass: #B58225;
-            --hairline: rgba(30, 27, 24, 0.14);
+            --hairline: rgba(30, 27, 24, 0.16);
             --ease-expo: cubic-bezier(0.76, 0, 0.24, 1);
             --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -46,14 +47,15 @@ def render_landing_showcase(height: int = 860):
         }
 
         html, body {
-            width: 100vw;
+            width: 100%;
             min-height: 100vh;
             margin: 0;
             background: #EAE0C8;
             background-color: var(--obsidian);
             color: var(--vellum);
             font-family: 'Plus Jakarta Sans', sans-serif;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: visible;
             scroll-behavior: smooth;
         }
 
@@ -233,7 +235,7 @@ def render_landing_showcase(height: int = 860):
             inset: 0;
             z-index: 1;
             background:
-                radial-gradient(circle at 72% 45%, rgba(9, 11, 14, 0.12) 0%, rgba(9, 11, 14, 0.78) 65%, rgba(9, 11, 14, 0.94) 100%);
+                radial-gradient(circle at 72% 45%, rgba(234, 224, 200, 0.18) 0%, rgba(234, 224, 200, 0.65) 65%, rgba(234, 224, 200, 0.88) 100%);
             pointer-events: none;
         }
 
@@ -252,14 +254,37 @@ def render_landing_showcase(height: int = 860):
             padding: 0 36px;
         }
 
-        /* TOP NAV BAR */
+        /* TOP STICKY NAV BAR */
         .hero-nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 24px 0;
+            gap: 16px;
+            padding: 16px 24px;
+            margin: 0 -24px;
+            background: rgba(234, 224, 200, 0.94);
+            backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--hairline);
         }
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+        .nav-jump {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #4A4339;
+            text-decoration: none;
+            cursor: pointer;
+            letter-spacing: 0.04em;
+        }
+        .nav-jump:hover { color: #B84A27; }
 
         .brand-mark {
             display: flex;
@@ -400,9 +425,9 @@ def render_landing_showcase(height: int = 860):
         .telemetry-strip {
             border-top: 1px solid var(--hairline);
             border-bottom: 1px solid var(--hairline);
-            background: rgba(9, 11, 14, 0.76);
-            backdrop-filter: blur(14px);
-            padding: 14px 0;
+            background: #F6F1E3;
+            padding: 14px 18px;
+            border-radius: 8px;
             overflow: hidden;
         }
 
@@ -468,11 +493,11 @@ def render_landing_showcase(height: int = 860):
         }
 
         .stage-card {
-            background: rgba(244, 242, 237, 0.032);
-            border: 1px solid var(--hairline);
+            background: #F6F1E3;
+            border: 1px solid rgba(30, 27, 24, 0.16);
             border-radius: 14px;
             padding: 28px 28px 26px 28px;
-            backdrop-filter: blur(16px);
+            box-shadow: 0 8px 24px rgba(30, 27, 24, 0.06);
             opacity: 0;
             transform: translateY(36px);
             clip-path: inset(0 0 14% 0);
@@ -496,8 +521,8 @@ def render_landing_showcase(height: int = 860):
         .stage-card:nth-child(4) { transition-delay: 0.26s; }
 
         .stage-card:hover {
-            border-color: rgba(229, 169, 60, 0.45);
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 24px rgba(217, 107, 39, 0.16);
+            border-color: #B84A27;
+            box-shadow: 0 14px 32px rgba(30, 27, 24, 0.12);
         }
 
         .stage-num {
@@ -550,12 +575,11 @@ def render_landing_showcase(height: int = 860):
         }
 
         .portal-box {
-            background: rgba(244, 242, 237, 0.03);
-            border: 1px solid rgba(229, 169, 60, 0.25);
+            background: #F6F1E3;
+            border: 1px solid rgba(30, 27, 24, 0.16);
             border-radius: 16px;
             padding: 38px 34px;
-            backdrop-filter: blur(18px);
-            box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+            box-shadow: 0 14px 36px rgba(30, 27, 24, 0.08);
         }
 
         .portal-header {
@@ -579,8 +603,8 @@ def render_landing_showcase(height: int = 860):
         }
 
         .preset-card {
-            background: rgba(9, 11, 14, 0.72);
-            border: 1px solid rgba(244, 242, 237, 0.10);
+            background: #EAE0C8;
+            border: 1px solid rgba(30, 27, 24, 0.16);
             border-radius: 12px;
             padding: 20px;
             cursor: pointer;
@@ -593,10 +617,10 @@ def render_landing_showcase(height: int = 860):
         }
 
         .preset-card:hover {
-            border-color: var(--brass);
+            border-color: #B84A27;
             transform: translateY(-4px);
-            background: rgba(217, 107, 39, 0.08);
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            background: #F6F1E3;
+            box-shadow: 0 12px 28px rgba(30, 27, 24, 0.12);
         }
 
         .preset-tier {
@@ -710,15 +734,17 @@ def render_landing_showcase(height: int = 860):
     <!-- PHASE 2 & 3: SCROLL-CHOREOGRAPHED MAIN SHOWCASE -->
     <main>
         <div class="container">
-            <section class="hero-section">
+            <section class="hero-section" id="top-section">
                 <nav class="hero-nav">
                     <div class="brand-mark">
                         <span>🏛️</span>
                         <span>VASTU ARCHITECT <span style="color: var(--terracotta);">AI</span></span>
                     </div>
-                    <div class="nav-meta">
-                        <span class="live-dot"></span>
-                        <span>NEO-VEDIC ATELIER • V2.5</span>
+                    <div class="nav-links">
+                        <a class="nav-jump" href="#top-section" onclick="scrollToSection('top-section'); return false;">Top</a>
+                        <a class="nav-jump" href="#system-section" onclick="scrollToSection('system-section'); return false;">4-Core System</a>
+                        <a class="nav-jump" href="#specialist-team-section" onclick="scrollToSection('specialist-team-section'); return false;">4-Specialist Team</a>
+                        <a href="?view=studio" target="_top" class="btn-primary" style="padding:8px 16px;font-size:0.78rem;text-decoration:none;" onclick="window.top.location.search='?view=studio'; return false;">Enter Architectural Studio →</a>
                     </div>
                 </nav>
 
@@ -755,7 +781,7 @@ def render_landing_showcase(height: int = 860):
             </section>
 
             <!-- 4-STAGE SCROLL-REVEAL ARCHITECTURAL PIPELINE -->
-            <section class="pipeline-section" id="pipeline-anchor">
+            <section class="pipeline-section" id="system-section">
                 <div class="section-head">
                     <div class="section-kicker">SPATIAL SYNTHESIS PIPELINE</div>
                     <h2 class="section-title">Four Pillars of Autonomous Residence Design</h2>
@@ -817,7 +843,7 @@ def render_landing_showcase(height: int = 860):
             </section>
 
             <!-- PHASE 3: LAUNCH MAIN WORKING AREA PORTAL -->
-            <section class="portal-section" id="portal-anchor">
+            <section class="portal-section" id="specialist-team-section">
                 <div class="portal-box">
                     <div class="portal-header">
                         <div>
@@ -1041,13 +1067,34 @@ def render_landing_showcase(height: int = 860):
             }
         }
 
+        function scrollToSection(sectionId) {
+            const target = document.getElementById(sectionId);
+            if (!target) return;
+            const top = target.getBoundingClientRect().top + window.scrollY;
+            try {
+                (window.parent || window).scrollTo({ top, behavior: 'smooth' });
+            } catch (e) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        const syncHeight = () => {
+            if (window.frameElement) {
+                window.frameElement.style.height = document.documentElement.scrollHeight + 'px';
+            }
+        };
+        window.addEventListener('load', syncHeight);
+        window.addEventListener('resize', syncHeight);
+        if (window.ResizeObserver) {
+            new ResizeObserver(syncHeight).observe(document.body);
+        }
+
         document.getElementById('hero-enter-btn').addEventListener('click', (e) => {
             e.preventDefault();
             launchStudio('');
         });
         document.getElementById('hero-explore-btn').addEventListener('click', () => {
-            const target = document.getElementById('pipeline-anchor');
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            scrollToSection('system-section');
         });
         document.getElementById('portal-launch-btn').addEventListener('click', (e) => {
             e.preventDefault();

@@ -144,7 +144,7 @@ def main():
     # =========================================================================
     if st.session_state.view_mode == "landing":
         inject_landing_chrome("landing")
-        render_landing_showcase(height=800)
+        render_landing_showcase(height=2250)
         return
 
     # =========================================================================
