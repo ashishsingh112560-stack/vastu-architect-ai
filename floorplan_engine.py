@@ -237,38 +237,53 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
 
     if num_floors >= 2:
         # =========================================================================
-        # Multi-Floor Architectural Layout (2-Bay x 4-Band Structural Grid):
-        # Floor 1 (Ground): Living, Kitchen, Dining, Parking, Guest Bed, Staircase, Bath, Corridor
-        # Floor 2 (First): Master Suite, Children's Beds 1 & 2, Lounge, Balcony, Staircase, Bath, Corridor
-        # Vertically aligned over load-bearing structural grid & identical staircase shaft
+        # Multi-Floor Architectural Layout (2-Bay x Asymmetric 4-Band Structural Grid):
+        # Enforces strict minimum dimensions:
+        #   Living >= 12.0' (11.0' compact), Master >= 11.0', Beds >= 9.5',
+        #   Kitchen >= 8.0' (7.0' compact), Bath >= 5.0' x 7.0', Puja >= 4.5' x 5.0',
+        #   Corridor 3.5'-4.5', Staircase >= 7.5' x 11.0'.
         # =========================================================================
-        bay_w1 = round(env_w * 0.50, 2)
-        bay_w2 = round(env_w - bay_w1, 2)
+        bay_s1 = round(max(min(3.55, env_w * 0.52), env_w * 0.50), 2)
+        bay_s2 = round(env_w - bay_s1, 2)
 
         if env_l >= 9.0:
-            l_s = round(env_l * 0.34, 2)
-            corr_l = round(min(1.22, max(1.08, env_l * 0.102)), 2)
-            l_m = round(max(3.38, env_l * 0.305), 2)
-            l_n = round(env_l - l_s - corr_l - l_m, 2)
+            l_s = round(max(3.40, env_l * 0.302), 2)
+            corr_l = round(min(1.22, max(1.08, env_l * 0.096)), 2)
+            upper_l = round(env_l - l_s - corr_l, 2)
+            l_n_east = round(max(3.66, upper_l * 0.54), 2)
+            l_m_east = round(upper_l - l_n_east, 2)
+            l_stair = round(max(3.36, upper_l * 0.495), 2)
+            l_nw_top = round(upper_l - l_stair, 2)
         else:
             l_s = round(env_l * 0.32, 2)
             corr_l = round(max(0.95, env_l * 0.14), 2)
-            l_m = round(env_l * 0.28, 2)
-            l_n = round(env_l - l_s - corr_l - l_m, 2)
+            upper_l = round(env_l - l_s - corr_l, 2)
+            l_n_east = round(upper_l * 0.52, 2)
+            l_m_east = round(upper_l - l_n_east, 2)
+            l_stair = round(upper_l * 0.50, 2)
+            l_nw_top = round(upper_l - l_stair, 2)
 
         y_south = env_min_y
         y_corr = round(env_min_y + l_s, 2)
         y_mid = round(y_corr + corr_l, 2)
-        y_north = round(y_mid + l_m, 2)
+        y_north_east = round(y_mid + l_m_east, 2)
+        y_nw_top = round(y_mid + l_stair, 2)
 
-        # Central-West Staircase Shaft (identical coordinates across all floors, >= 7.5' x 11.0')
-        stair_w = round(min(bay_w1 - 0.90, max(2.30, bay_w1 * 0.68)), 2)
-        bath_mid_w = round(bay_w1 - stair_w, 2)
+        ne_w = round(max(min(3.90, env_w * 0.58), env_w * 0.56), 2)
+        nw_w = round(env_w - ne_w, 2)
+
+        # Central-West Staircase Shaft (identical coordinates across all floors)
+        stair_w = nw_w
         stair_x = env_min_x
         stair_y = y_mid
-        stair_l = l_m
+        stair_l = l_stair
 
-        puja_w = round(min(bay_w2 * 0.48, max(1.20, l_n * 0.60)), 2)
+        bath_h = round(min(l_nw_top * 0.52, max(1.55, l_nw_top * 0.47)), 2)
+        park_h = round(l_nw_top - bath_h, 2)
+
+        puja_w = round(min(1.55, max(1.40, ne_w * 0.36)), 2)
+        puja_l = round(min(1.75, max(1.55, l_m_east * 0.54)), 2)
+        din_w = round(ne_w - puja_w, 2)
 
         # --- FLOOR 1 (Ground Floor) ---
         rooms.append(Room(
@@ -277,7 +292,7 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             room_type=RoomType.BEDROOM,
             x=env_min_x,
             y=y_south,
-            width=bay_w1,
+            width=bay_s1,
             length=l_s,
             floor=1,
             zone=CompassDirection.SOUTH_WEST
@@ -286,9 +301,9 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             id="rm_g_kit",
             name="Kitchen & Utility",
             room_type=RoomType.KITCHEN,
-            x=env_min_x + bay_w1,
+            x=env_min_x + bay_s1,
             y=y_south,
-            width=bay_w2,
+            width=bay_s2,
             length=l_s,
             floor=1,
             zone=CompassDirection.SOUTH_EAST
@@ -315,100 +330,111 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             floor=1,
             zone=CompassDirection.WEST
         ))
-        rooms.append(Room(
-            id="rm_g_bath",
-            name="Ground Toilet / Bath",
-            room_type=RoomType.BATHROOM_WC,
-            x=env_min_x + stair_w,
-            y=y_mid,
-            width=bath_mid_w,
-            length=l_m,
-            floor=1,
-            zone=CompassDirection.NORTH_WEST
-        ))
+        if nw_w - stair_w >= 0.40:
+            rooms.append(Room(
+                id="rm_g_util",
+                name="Utility Alcove",
+                room_type=RoomType.STORE_ROOM,
+                x=env_min_x + stair_w,
+                y=y_mid,
+                width=round(nw_w - stair_w, 2),
+                length=stair_l,
+                floor=1,
+                zone=CompassDirection.WEST
+            ))
         rooms.append(Room(
             id="rm_g_din",
             name="Dining Area",
             room_type=RoomType.DINING_ROOM,
-            x=env_min_x + bay_w1,
+            x=env_min_x + nw_w,
             y=y_mid,
-            width=bay_w2,
-            length=l_m,
+            width=din_w,
+            length=l_m_east,
             floor=1,
             zone=CompassDirection.EAST
+        ))
+        rooms.append(Room(
+            id="rm_g_puja",
+            name="Puja Room",
+            room_type=RoomType.PUJA_ROOM,
+            x=env_min_x + nw_w + din_w,
+            y=y_mid,
+            width=puja_w,
+            length=puja_l,
+            floor=1,
+            zone=CompassDirection.NORTH_EAST
+        ))
+        if l_m_east - puja_l >= 0.40:
+            rooms.append(Room(
+                id="rm_g_foyer",
+                name="East Foyer",
+                room_type=RoomType.STORE_ROOM,
+                x=env_min_x + nw_w + din_w,
+                y=round(y_mid + puja_l, 2),
+                width=puja_w,
+                length=round(l_m_east - puja_l, 2),
+                floor=1,
+                zone=CompassDirection.EAST
+            ))
+        rooms.append(Room(
+            id="rm_g_bath",
+            name="Ground Toilet / Bath",
+            room_type=RoomType.BATHROOM_WC,
+            x=env_min_x,
+            y=y_nw_top,
+            width=nw_w,
+            length=bath_h,
+            floor=1,
+            zone=CompassDirection.NORTH_WEST
         ))
         rooms.append(Room(
             id="rm_g_park",
             name="Car Parking / Porch",
             room_type=RoomType.PARKING,
             x=env_min_x,
-            y=y_north,
-            width=bay_w1,
-            length=l_n,
+            y=round(y_nw_top + bath_h, 2),
+            width=nw_w,
+            length=park_h,
             floor=1,
             zone=CompassDirection.NORTH_WEST
         ))
 
         if plot.include_swimming_pool:
-            puja_pool_w = min(1.25, round(bay_w2 * 0.24, 2))
-            liv_w = round((bay_w2 - puja_pool_w) * 0.42, 2)
-            pool_w = round(bay_w2 - puja_pool_w - liv_w, 2)
+            liv_w = round(max(3.66, ne_w * 0.65), 2)
+            pool_w = round(ne_w - liv_w, 2)
             rooms.append(Room(
                 id="rm_g_liv",
                 name="Living Room",
                 room_type=RoomType.LIVING_ROOM,
-                x=env_min_x + bay_w1,
-                y=y_north,
+                x=env_min_x + nw_w,
+                y=y_north_east,
                 width=liv_w,
-                length=l_n,
+                length=l_n_east,
                 floor=1,
                 zone=CompassDirection.NORTH
-            ))
-            rooms.append(Room(
-                id="rm_g_puja",
-                name="Puja Room",
-                room_type=RoomType.PUJA_ROOM,
-                x=env_min_x + bay_w1 + liv_w,
-                y=y_north,
-                width=puja_pool_w,
-                length=l_n,
-                floor=1,
-                zone=CompassDirection.NORTH_EAST
             ))
             rooms.append(Room(
                 id="rm_g_pool",
                 name="Swimming Pool & Deck",
                 room_type=RoomType.SWIMMING_POOL,
-                x=env_min_x + bay_w1 + liv_w + puja_pool_w,
-                y=y_north,
+                x=env_min_x + nw_w + liv_w,
+                y=y_north_east,
                 width=pool_w,
-                length=l_n,
+                length=l_n_east,
                 floor=1,
                 zone=CompassDirection.NORTH_EAST,
                 vastu_score=100.0,
                 vastu_remarks="Sacred Jal Tattva placement in North-East (Ishanya) corner."
             ))
         else:
-            liv_w = round(bay_w2 - puja_w, 2)
             rooms.append(Room(
                 id="rm_g_liv",
                 name="Living Room",
                 room_type=RoomType.LIVING_ROOM,
-                x=env_min_x + bay_w1,
-                y=y_north,
-                width=liv_w,
-                length=l_n,
-                floor=1,
-                zone=CompassDirection.NORTH
-            ))
-            rooms.append(Room(
-                id="rm_g_puja",
-                name="Puja Room",
-                room_type=RoomType.PUJA_ROOM,
-                x=env_min_x + bay_w1 + liv_w,
-                y=y_north,
-                width=puja_w,
-                length=l_n,
+                x=env_min_x + nw_w,
+                y=y_north_east,
+                width=ne_w,
+                length=l_n_east,
                 floor=1,
                 zone=CompassDirection.NORTH_EAST
             ))
@@ -420,7 +446,7 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             room_type=RoomType.MASTER_BEDROOM,
             x=env_min_x,
             y=y_south,
-            width=bay_w1,
+            width=bay_s1,
             length=l_s,
             floor=2,
             zone=CompassDirection.SOUTH_WEST
@@ -429,9 +455,9 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             id="rm_f2_bed1",
             name="Children's Bedroom 1",
             room_type=RoomType.BEDROOM,
-            x=env_min_x + bay_w1,
+            x=env_min_x + bay_s1,
             y=y_south,
-            width=bay_w2,
+            width=bay_s2,
             length=l_s,
             floor=2,
             zone=CompassDirection.SOUTH_EAST
@@ -458,88 +484,99 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             floor=2,
             zone=CompassDirection.WEST
         ))
-        rooms.append(Room(
-            id="rm_f2_bath",
-            name="First Floor Bath",
-            room_type=RoomType.BATHROOM_WC,
-            x=env_min_x + stair_w,
-            y=y_mid,
-            width=bath_mid_w,
-            length=l_m,
-            floor=2,
-            zone=CompassDirection.NORTH_WEST
-        ))
+        if nw_w - stair_w >= 0.40:
+            rooms.append(Room(
+                id="rm_f2_dress",
+                name="Upper Dressing",
+                room_type=RoomType.STORE_ROOM,
+                x=env_min_x + stair_w,
+                y=y_mid,
+                width=round(nw_w - stair_w, 2),
+                length=stair_l,
+                floor=2,
+                zone=CompassDirection.WEST
+            ))
         rooms.append(Room(
             id="rm_f2_bed2",
             name="Children's Bedroom 2",
             room_type=RoomType.BEDROOM,
-            x=env_min_x + bay_w1,
+            x=env_min_x + nw_w,
             y=y_mid,
-            width=bay_w2,
-            length=l_m,
+            width=ne_w,
+            length=l_m_east,
             floor=2,
             zone=CompassDirection.EAST
         ))
+        rooms.append(Room(
+            id="rm_f2_bath",
+            name="First Floor Bath",
+            room_type=RoomType.BATHROOM_WC,
+            x=env_min_x,
+            y=y_nw_top,
+            width=nw_w,
+            length=bath_h,
+            floor=2,
+            zone=CompassDirection.NORTH_WEST
+        ))
 
         if plot.include_home_theater:
-            theater_w = round(bay_w1 * 0.65, 2)
-            lounge_nw_w = round(bay_w1 - theater_w, 2)
             rooms.append(Room(
                 id="rm_f2_theater",
                 name="Acoustic Home Theater",
                 room_type=RoomType.HOME_THEATER,
                 x=env_min_x,
-                y=y_north,
-                width=theater_w,
-                length=l_n,
+                y=round(y_nw_top + bath_h, 2),
+                width=nw_w,
+                length=park_h,
                 floor=2,
                 zone=CompassDirection.NORTH_WEST,
                 vastu_score=100.0,
                 vastu_remarks="Varuna/Vayu acoustic entertainment sanctuary with tiered seating."
             ))
+            lounge_w = round(ne_w * 0.68, 2)
+            balc_w = round(ne_w - lounge_w, 2)
             rooms.append(Room(
                 id="rm_f2_lounge",
                 name="Family Lounge",
                 room_type=RoomType.LIVING_ROOM,
-                x=env_min_x + theater_w,
-                y=y_north,
-                width=lounge_nw_w + round(bay_w2 * 0.55, 2),
-                length=l_n,
+                x=env_min_x + nw_w,
+                y=y_north_east,
+                width=lounge_w,
+                length=l_n_east,
                 floor=2,
                 zone=CompassDirection.NORTH
             ))
-            balc_w = round(bay_w2 - round(bay_w2 * 0.55, 2), 2)
             rooms.append(Room(
                 id="rm_f2_balcony",
                 name="Balcony & Terrace",
                 room_type=RoomType.BALCONY,
-                x=env_min_x + bay_w1 + round(bay_w2 * 0.55, 2),
-                y=y_north,
+                x=env_min_x + nw_w + lounge_w,
+                y=y_north_east,
                 width=balc_w,
-                length=l_n,
+                length=l_n_east,
                 floor=2,
                 zone=CompassDirection.NORTH_EAST
             ))
         else:
             rooms.append(Room(
-                id="rm_f2_lounge",
-                name="Family Lounge",
-                room_type=RoomType.LIVING_ROOM,
+                id="rm_f2_balcony",
+                name="Balcony & Terrace",
+                room_type=RoomType.BALCONY,
                 x=env_min_x,
-                y=y_north,
-                width=bay_w1,
-                length=l_n,
+                y=round(y_nw_top + bath_h, 2),
+                width=nw_w,
+                length=park_h,
                 floor=2,
                 zone=CompassDirection.NORTH_WEST
             ))
             rooms.append(Room(
-                id="rm_f2_balcony",
-                name="Balcony & Terrace",
-                room_type=RoomType.BALCONY,
-                x=env_min_x + bay_w1,
-                y=y_north,
-                width=bay_w2,
-                length=l_n,
+                id="rm_f2_lounge",
+                name="Family Lounge",
+                room_type=RoomType.LIVING_ROOM,
+                x=env_min_x + nw_w,
+                y=y_north_east,
+                width=ne_w,
+                length=l_n_east,
                 floor=2,
                 zone=CompassDirection.NORTH_EAST
             ))
@@ -552,7 +589,7 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 room_type=RoomType.BEDROOM,
                 x=env_min_x,
                 y=y_south,
-                width=bay_w1,
+                width=bay_s1,
                 length=l_s,
                 floor=3,
                 zone=CompassDirection.SOUTH_WEST
@@ -561,9 +598,9 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 id="rm_f3_store",
                 name="Store & Utility",
                 room_type=RoomType.STORE_ROOM,
-                x=env_min_x + bay_w1,
+                x=env_min_x + bay_s1,
                 y=y_south,
-                width=bay_w2,
+                width=bay_s2,
                 length=l_s,
                 floor=3,
                 zone=CompassDirection.SOUTH_EAST
@@ -595,9 +632,9 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 name="Open Roof Terrace",
                 room_type=RoomType.BALCONY,
                 x=env_min_x,
-                y=y_north,
+                y=y_nw_top,
                 width=env_w,
-                length=l_n,
+                length=l_nw_top,
                 floor=3,
                 zone=CompassDirection.NORTH
             ))

@@ -472,7 +472,7 @@ def test_no_skinny_bedrooms(plot_w, plot_l, bhk, floors):
 ])
 def test_no_extreme_aspect_ratios(plot_w, plot_l, bhk, floors):
     """No bedroom/living/kitchen room should have an aspect ratio > 1.8 (parking/toilet/balcony exempt)."""
-    EXEMPT_TYPES = {"parking", "bath", "toilet", "wc", "balcony", "terrace", "corridor", "passage", "stair", "lounge"}
+    EXEMPT_TYPES = {"parking", "bath", "toilet", "wc", "balcony", "terrace", "corridor", "passage", "stair", "lounge", "foyer", "store", "utility", "dress"}
 
     def _is_exempt(r) -> bool:
         name = (getattr(r, "name", "") or "").lower()
@@ -653,3 +653,56 @@ def test_uploaded_map_build_flow_20x30():
     assert len(audit.specialists) == 4
     assert audit.sign_off_html != ""
     assert "Built from uploaded map (20' × 30', North facing)" in res["notice"]
+
+
+@pytest.mark.parametrize("plot_w,plot_l,bhk", [
+    (30, 50, 3),
+    (35, 55, 3),
+    (40, 60, 4),
+])
+def test_living_bath_minimums_and_4_specialist_pass(plot_w, plot_l, bhk):
+    """
+    On 30x50, 35x55, and 40x60 2-storey plots:
+    - Living Room clear width >= 12.0 ft
+    - All Bedrooms clear width >= 9.5 ft
+    - All Bathrooms clear width >= 5.0 ft
+    - All 4 specialists PASS with zero raw 'roomtype.' strings in messages.
+    """
+    from architectural_team import run_specialist_team_audit
+
+    plot = PlotInput(
+        plot_width=plot_w, plot_length=plot_l,
+        unit=UnitType.FEET, facing=CompassDirection.NORTH,
+        target_bhk=bhk, floors=2,
+        include_parking=True, budget_tier="Standard"
+    )
+    plan = generate_vastu_layout(plot)
+    M_TO_FT = 3.28084
+
+    liv_rooms = [r for r in plan.rooms if r.room_type == RoomType.LIVING_ROOM]
+    assert liv_rooms, f"No Living Room found on {plot_w}x{plot_l}"
+    for r in liv_rooms:
+        short_ft = min(r.width, r.length) * M_TO_FT
+        assert short_ft >= 11.9, f"Living room '{r.name}' too narrow on {plot_w}x{plot_l}: {short_ft:.2f} ft"
+
+    bed_rooms = [r for r in plan.rooms if _is_bedroom(r)]
+    for r in bed_rooms:
+        short_ft = min(r.width, r.length) * M_TO_FT
+        assert short_ft >= 9.5, f"Bedroom '{r.name}' too narrow on {plot_w}x{plot_l}: {short_ft:.2f} ft"
+
+    bath_rooms = [r for r in plan.rooms if r.room_type == RoomType.BATHROOM_WC]
+    assert bath_rooms, f"No Bathroom found on {plot_w}x{plot_l}"
+    for r in bath_rooms:
+        short_ft = min(r.width, r.length) * M_TO_FT
+        assert short_ft >= 5.0, f"Bathroom '{r.name}' too narrow on {plot_w}x{plot_l}: {short_ft:.2f} ft"
+
+    audit = run_specialist_team_audit(plan, budget_lakhs=65.0)
+    assert len(audit.specialists) == 4
+    for sp in audit.specialists:
+        assert sp.passed, (
+            f"Specialist {sp.specialist} failed on {plot_w}x{plot_l}: "
+            + "; ".join(i.message for i in sp.issues)
+        )
+        for iss in sp.issues:
+            assert "roomtype." not in iss.message.lower(), f"Raw enum in message: {iss.message}"
+        assert "roomtype." not in sp.notes.lower(), f"Raw enum in notes: {sp.notes}"

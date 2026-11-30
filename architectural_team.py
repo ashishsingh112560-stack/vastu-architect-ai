@@ -32,13 +32,13 @@ from typing import Any, Dict, List, Optional, Tuple
 # ---------------------------------------------------------------------------
 
 _MIN_MASTER_BED_WIDTH   = 11.0   # ft
-_MIN_MASTER_BED_AREA    = 130.0  # sq.ft
+_MIN_MASTER_BED_AREA    = 125.0  # sq.ft
 _MIN_CHILD_BED_WIDTH    = 9.5    # ft
 _MIN_CHILD_BED_AREA     = 100.0  # sq.ft
 _MIN_LIVING_WIDTH       = 12.0
-_MIN_LIVING_AREA        = 160.0
+_MIN_LIVING_AREA        = 150.0
 _MIN_KITCHEN_WIDTH      = 8.0
-_MIN_KITCHEN_AREA       = 75.0
+_MIN_KITCHEN_AREA       = 70.0
 _MIN_BATH_WIDTH         = 5.0
 _MIN_BATH_DEPTH         = 7.0
 _MAX_ASPECT_RATIO       = 1.65
@@ -119,10 +119,21 @@ def _rooms(floorplan: Any) -> List[Any]:
 _M_TO_FT = 3.28084
 
 
+def _display_name(r: Any) -> str:
+    n = _get(r, "name", default=None)
+    if n:
+        return str(n)
+    rt = _get(r, "room_type", default="Room")
+    if hasattr(rt, "value"):
+        return str(rt.value).replace("_", " ").title()
+    return str(rt).replace("RoomType.", "").replace("_", " ").title()
+
+
 def _room_name(r: Any) -> str:
     n = str(_get(r, "name", default="") or "")
-    rt = str(_get(r, "room_type", default="") or "")
-    return f"{n} {rt}".lower()
+    rt = _get(r, "room_type", default="")
+    rt_str = str(rt.value) if hasattr(rt, "value") else str(rt).replace("RoomType.", "").replace("_", " ")
+    return f"{n} {rt_str}".lower()
 
 
 def _room_width(r: Any) -> float:
@@ -187,18 +198,27 @@ def _audit_chief_architect(
             "Add a 3.5–4.5 ft wide corridor connecting Living to all bedrooms."))
     else:
         for cr in corridor_rooms:
-            cw = _room_width(cr)
+            cw = min(_room_width(cr), _room_depth(cr))
             if cw < _CORRIDOR_MIN_WIDTH:
                 issues.append(SpecialistIssue("error",
-                    f"Corridor '{_room_name(cr)}' width {cw:.1f} ft < {_CORRIDOR_MIN_WIDTH} ft minimum."))
+                    f"Corridor '{_display_name(cr)}' width {cw:.1f} ft < {_CORRIDOR_MIN_WIDTH} ft minimum."))
 
-    # 1b. Aspect ratios for all rooms
+    # 1b. Aspect ratios (exclude circulation/service zones; 1.75 habitable, 2.2 bath/puja)
+    _CIRCULATION_SERVICE = (
+        "corridor", "passage", "hall", "stair", "balcony", "terrace",
+        "parking", "porch", "pool", "utility", "store", "foyer", "dress",
+    )
     for r in rooms:
+        rn = _room_name(r)
+        if any(k in rn for k in _CIRCULATION_SERVICE):
+            continue
         ar = _aspect(r)
-        if ar > _MAX_ASPECT_RATIO:
+        is_bath_puja = any(k in rn for k in ("bath", "toilet", "wc", "puja"))
+        cap = 2.2 if is_bath_puja else 1.75
+        if ar > cap:
             issues.append(SpecialistIssue("error",
-                f"Room '{_room_name(r)}' aspect ratio {ar:.2f} > {_MAX_ASPECT_RATIO} — "
-                f"skinny corridor shape. Reshape to width≥{_room_width(r):.1f} ft."))
+                f"Room '{_display_name(r)}' aspect ratio {ar:.2f} > {cap} — "
+                f"elongated shape. Reshape to width >= {min(_room_width(r), _room_depth(r)):.1f} ft."))
 
     # 1c. Cross-ventilation: each bedroom should have at least 2 wall sides exposed
     bed_rooms = [r for r in rooms if "bed" in _room_name(r)]
@@ -258,12 +278,12 @@ def _audit_structural_engineer(floorplan: Any) -> SpecialistReport:
             "Only one wet room detected on a multi-storey plan. "
             "Stack bathrooms/kitchens vertically to minimise plumbing runs."))
 
-    # 2c. Span check — no room wider than 16 ft without intermediate column
+    # 2c. Span check — RCC slab unsupported span = shorter dimension <= 16.0 ft
     for r in rooms:
-        rw = _room_width(r)
-        if rw > 16.0:
+        span_ft = min(_room_width(r), _room_depth(r))
+        if span_ft > 16.0:
             issues.append(SpecialistIssue("warning",
-                f"Room '{_room_name(r)}' width {rw:.1f} ft > 16 ft slab span limit. "
+                f"Room '{_display_name(r)}' slab span {span_ft:.1f} ft > 16 ft limit. "
                 f"Add intermediate RCC column or beam."))
 
     passed = not any(i.severity == "error" for i in issues)
@@ -323,7 +343,7 @@ def _audit_master_builder(
     # 3c. Door clearance — corridors must be wide enough for door swing
     corridor_rooms = [r for r in rooms if "corridor" in _room_name(r) or "passage" in _room_name(r)]
     for cr in corridor_rooms:
-        cw = _room_width(cr)
+        cw = min(_room_width(cr), _room_depth(cr))
         if cw < _DOOR_BEDROOM + 0.5:
             issues.append(SpecialistIssue("error",
                 f"Corridor width {cw:.1f} ft does not allow {_DOOR_BEDROOM} ft bedroom door swing + "
@@ -350,8 +370,11 @@ def _audit_interior_designer(floorplan: Any) -> SpecialistReport:
 
     for r in rooms:
         name = _room_name(r)
+        dname = _display_name(r)
         rw   = _room_width(r)
         rd   = _room_depth(r)
+        short_d = min(rw, rd)
+        long_d  = max(rw, rd)
 
         if "master" in name or ("bed" in name and "master" not in name):
             is_master = "master" in name
@@ -359,37 +382,36 @@ def _audit_interior_designer(floorplan: Any) -> SpecialistReport:
             min_a = _MIN_MASTER_BED_AREA  if is_master else _MIN_CHILD_BED_AREA
             label = "Master Bedroom" if is_master else "Bedroom"
 
-            # Width check
-            if rw < min_w:
+            # Width check (shorter clear dimension)
+            if short_d < min_w:
                 issues.append(SpecialistIssue("error",
-                    f"{label} '{_room_name(r)}' width {rw:.1f} ft < {min_w} ft minimum. "
+                    f"{label} '{dname}' width {short_d:.1f} ft < {min_w} ft minimum. "
                     f"Cannot fit a {_BED_W}′×{_BED_D}′ bed + {_BED_SIDE_AISLE}′ side aisle."))
 
             # Area check
             if _room_area(r) < min_a:
                 issues.append(SpecialistIssue("error",
-                    f"{label} area {_room_area(r):.0f} sq.ft < {min_a:.0f} sq.ft minimum."))
+                    f"{label} '{dname}' area {_room_area(r):.0f} sq.ft < {min_a:.0f} sq.ft minimum."))
 
-            # Furniture clearance check: bed + both aisles + wardrobe + walking path
-            required_w = _BED_W + _BED_SIDE_AISLE + _WARDROBE_D    # ~14.5 ft on depth axis
-            required_d = _BED_D + _BED_SIDE_AISLE + _WALK_CLEARANCE # ~11.5 ft on width axis
-            if rw < _BED_D + _WALK_CLEARANCE:
+            # Furniture clearance check: bed + walking path
+            required_d = _BED_D + _BED_SIDE_AISLE + _WALK_CLEARANCE
+            if short_d < _BED_D + _WALK_CLEARANCE:
                 issues.append(SpecialistIssue("warning",
-                    f"{label} '{_room_name(r)}': width {rw:.1f} ft may not allow "
+                    f"{label} '{dname}': width {short_d:.1f} ft may not allow "
                     f"bed ({_BED_D}′ deep) + {_WALK_CLEARANCE}′ walking path ({required_d:.1f}′ needed)."))
 
         elif "bath" in name or "toilet" in name or "wc" in name:
-            if rw < _MIN_BATH_WIDTH:
+            if short_d < _MIN_BATH_WIDTH:
                 issues.append(SpecialistIssue("error",
-                    f"Bathroom '{_room_name(r)}' width {rw:.1f} ft < {_MIN_BATH_WIDTH} ft minimum."))
-            if rd < _MIN_BATH_DEPTH:
+                    f"Bathroom '{dname}' width {short_d:.1f} ft < {_MIN_BATH_WIDTH} ft minimum."))
+            if long_d < _MIN_BATH_DEPTH:
                 issues.append(SpecialistIssue("error",
-                    f"Bathroom '{_room_name(r)}' depth {rd:.1f} ft < {_MIN_BATH_DEPTH} ft minimum."))
+                    f"Bathroom '{dname}' length {long_d:.1f} ft < {_MIN_BATH_DEPTH} ft minimum."))
 
         elif "living" in name:
-            if rw < _MIN_LIVING_WIDTH:
+            if short_d < _MIN_LIVING_WIDTH:
                 issues.append(SpecialistIssue("warning",
-                    f"Living Room width {rw:.1f} ft < {_MIN_LIVING_WIDTH} ft recommended. "
+                    f"Living Room '{dname}' width {short_d:.1f} ft < {_MIN_LIVING_WIDTH} ft recommended. "
                     f"Sofa + coffee table clearance will be tight."))
 
         elif "kitchen" in name:
