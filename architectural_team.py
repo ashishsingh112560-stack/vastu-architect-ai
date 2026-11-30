@@ -116,22 +116,40 @@ def _rooms(floorplan: Any) -> List[Any]:
     return r if isinstance(r, list) else []
 
 
+_M_TO_FT = 3.28084
+
+
 def _room_name(r: Any) -> str:
-    return str(_get(r, "room_type", "name", default="Unknown")).lower()
+    n = str(_get(r, "name", default="") or "")
+    rt = str(_get(r, "room_type", default="") or "")
+    return f"{n} {rt}".lower()
 
 
 def _room_width(r: Any) -> float:
-    return float(_get(r, "width_ft", "width", default=0))
+    w_ft = _get(r, "width_ft")
+    if w_ft is not None:
+        return float(w_ft)
+    w_m = _get(r, "width", default=0)
+    return float(w_m) * _M_TO_FT
 
 
 def _room_depth(r: Any) -> float:
-    return float(_get(r, "depth_ft", "depth", default=_room_width(r)))
+    d_ft = _get(r, "depth_ft")
+    if d_ft is not None:
+        return float(d_ft)
+    d_m = _get(r, "length", "depth", default=None)
+    if d_m is not None:
+        return float(d_m) * _M_TO_FT
+    return _room_width(r)
 
 
 def _room_area(r: Any) -> float:
-    a = _get(r, "area_sqft", "area", default=None)
+    a = _get(r, "area_sqft", default=None)
     if a:
         return float(a)
+    a_sqm = _get(r, "area_sqm", "area", default=None)
+    if a_sqm:
+        return float(a_sqm) * (_M_TO_FT ** 2)
     return _room_width(r) * _room_depth(r)
 
 

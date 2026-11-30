@@ -196,15 +196,17 @@ def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
         color: var(--color-ink) !important;
         font-family: var(--font-ui) !important;
     }}
-    /* Alert box styling */
-    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+    /* Alert box styling (outer + inner Streamlit alert containers) */
+    [data-testid="stAlert"], [data-testid="stAlertContainer"], [data-testid="stAlert"] > div, [data-baseweb="notification"], [role="alert"], .stAlert {{
         background: #F6F1E3 !important;
+        background-color: #F6F1E3 !important;
         color: #1E1B18 !important;
         border: 1px solid rgba(30, 27, 24, 0.22) !important;
         border-left: 4px solid #B84A27 !important;
     }}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div, [data-testid="stAlertContainer"] p, [role="alert"] p {{
         color: #1E1B18 !important;
+        background-color: transparent !important;
     }}
 
     h1, h2, h3, .brand-title {{
@@ -212,16 +214,6 @@ def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
         letter-spacing: -0.02em !important;
         color: var(--color-ink) !important;
         font-weight: 800 !important;
-    }}
-    /* Alert box styling */
-    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
-        background: #F6F1E3 !important;
-        color: #1E1B18 !important;
-        border: 1px solid rgba(30, 27, 24, 0.22) !important;
-        border-left: 4px solid #B84A27 !important;
-    }}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
-        color: #1E1B18 !important;
     }}
 
     h4, h5, h6, .sub-heading {{
