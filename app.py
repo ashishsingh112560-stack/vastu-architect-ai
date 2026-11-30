@@ -23,7 +23,9 @@ from ai_assistant import (
     explain_and_optimize_vastu
 )
 from vastu_engine import get_zone_summary
-from blender_generator import generate_3d_house_model, find_blender_binary
+from blender_generator import generate_3d_house_model, find_blender_binary, generate_python_glb_and_dual_views
+from map_analyzer import analyze_uploaded_house_map
+from architectural_team import run_specialist_team_audit
 from ui_theme import (
     inject_custom_theme,
     inject_landing_chrome,
@@ -109,7 +111,7 @@ def main():
 
     theme_mode = st.session_state.theme_mode
     # Inject Editorial Vellum / Evening Dusk Theme
-    inject_custom_theme(theme_mode)
+    inject_custom_theme(theme_mode, view_mode=st.session_state.get("view_mode", "landing"))
 
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
@@ -568,6 +570,50 @@ def main():
 
         generate_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="side_gen_btn")
 
+        # ── Upload Existing House Map ────────────────────────────────────
+        st.markdown("---")
+        st.markdown("### 🗺️ Upload Existing House Map")
+        st.caption("Upload a PNG / JPG / PDF of your existing plot or house plan. The AI will detect rooms, setbacks, and check which additions physically fit.")
+        uploaded_map = st.file_uploader(
+            "Upload Existing House Map (PNG / JPG / PDF)",
+            type=["png", "jpg", "jpeg", "pdf"],
+            key="sidebar_map_upload"
+        )
+        if uploaded_map is not None:
+            extras_requested = []
+            if params.get("parking"):
+                extras_requested.append("parking")
+            if params.get("swimming_pool"):
+                extras_requested.append("pool")
+            if params.get("home_theater"):
+                extras_requested.append("theater")
+            with st.spinner("🔍 Analysing uploaded map with Gemini Vision…"):
+                map_bytes = uploaded_map.read()
+                try:
+                    map_report = analyze_uploaded_house_map(
+                        uploaded_bytes=map_bytes,
+                        filename=uploaded_map.name,
+                        plot_width_ft=float(params.get("width", 30.0)),
+                        plot_length_ft=float(params.get("length", 50.0)),
+                        requested_extras=extras_requested,
+                    )
+                    st.session_state["map_report"] = map_report
+                except Exception as _map_err:
+                    st.warning(f"Map analysis failed: {_map_err}")
+                    st.session_state["map_report"] = None
+
+        # Show feasibility badges if map report is available
+        _map_rpt = st.session_state.get("map_report")
+        if _map_rpt is not None:
+            st.markdown("**Feasibility Decisions:**")
+            for _key, _dec in _map_rpt.feasibility.items():
+                _icon = "✅" if _dec.allowed else "🚫"
+                st.markdown(
+                    f"<div style='font-size:0.78rem;padding:3px 0;'>{_icon} <strong>{_dec.item}:</strong> "
+                    f"<span style='color:#665E52;'>{_dec.reason[:90]}{'…' if len(_dec.reason)>90 else ''}</span></div>",
+                    unsafe_allow_html=True
+                )
+
     # Handle manual sidebar regeneration
     if generate_btn:
         st.session_state.plot_params = {
@@ -654,6 +700,26 @@ def main():
         target_budget_str=target_budget_str,
         theme_mode=theme_mode
     )
+
+    # ── 4-Specialist Team Sign-Off Strip ────────────────────────────────────
+    st.markdown("#### 👷 Specialist Team Sign-Off")
+    try:
+        _map_rpt_for_audit = st.session_state.get("map_report")
+        _budget = float(params.get("budget_lakhs", 55.0))
+        _audit_report = run_specialist_team_audit(
+            floorplan=floorplan,
+            budget_lakhs=_budget,
+            map_report=_map_rpt_for_audit,
+            theme_mode=theme_mode
+        )
+        st.markdown(_audit_report.sign_off_html, unsafe_allow_html=True)
+        if _audit_report.overall_ok:
+            st.success("✅ All 4 specialists have cleared this design for construction.")
+        else:
+            _fails = [r.specialist for r in _audit_report.specialists if not r.passed]
+            st.warning(f"⚠️ Specialist review flagged issues with: {', '.join(_fails)}. Expand each badge for details.")
+    except Exception as _audit_err:
+        st.caption(f"Specialist audit skipped: {_audit_err}")
 
     # TECHNICAL-PLATE 3D & STACKED ORTHOGRAPHIC VIEWS STAGE
     st.markdown("#### 🌐 2. Explore 3D Model & Orthographic Plates")
@@ -942,25 +1008,43 @@ def main():
                 "🏗️ Render High-Res Dual Views & Export GLB",
                 type="primary",
                 use_container_width=True,
-                disabled=not blender_available
+                disabled=False   # always enabled — fallback handles Cloud
             )
 
-        if gen_3d_btn and blender_available and blender_path:
-            with st.spinner("Executing headless Blender to extrude geometry, place modern 3D furniture, apply PBR materials, and render dual views..."):
-                fp_dict = json.loads(floorplan.model_dump_json())
-                success, output_log = generate_3d_house_model(
-                    floorplan_data=fp_dict,
-                    render_path=exterior_render_path,
-                    interior_render_path=interior_render_path,
-                    glb_path=glb_model_path,
-                    blend_path=blend_file_path,
-                    blender_bin=blender_path
-                )
-                if success and (os.path.exists(exterior_render_path) or os.path.exists(interior_render_path)):
-                    st.success("🎉 **Raytraced Exterior & Furnished Interior Cutaway generated successfully!**")
-                    st.rerun()
-                else:
-                    st.error(f"Failed to generate 3D model:\n{output_log}")
+        if gen_3d_btn:
+            if blender_available and blender_path:
+                with st.spinner("Executing headless Blender to extrude geometry, place modern 3D furniture, apply PBR materials, and render dual views..."):
+                    fp_dict = json.loads(floorplan.model_dump_json())
+                    success, output_log = generate_3d_house_model(
+                        floorplan_data=fp_dict,
+                        render_path=exterior_render_path,
+                        interior_render_path=interior_render_path,
+                        glb_path=glb_model_path,
+                        blend_path=blend_file_path,
+                        blender_bin=blender_path
+                    )
+                    if success and (os.path.exists(exterior_render_path) or os.path.exists(interior_render_path)):
+                        st.success("🎉 **Raytraced Exterior & Furnished Interior Cutaway generated successfully!**")
+                        st.rerun()
+                    else:
+                        st.error(f"Failed to generate 3D model:\n{output_log}")
+            else:
+                # Pure-Python fallback (Streamlit Community Cloud — no Blender)
+                with st.spinner("⚙️ Generating pure-Python 3D model & dual renders (no Blender required)…"):
+                    try:
+                        _out_dir = os.path.join(os.getcwd(), "output")
+                        _glb_p, _ext_p, _int_p = generate_python_glb_and_dual_views(
+                            floorplan=floorplan,
+                            output_dir=_out_dir
+                        )
+                        st.success("✅ **Pure-Python 3D GLB and dual renders generated!**")
+                        # Persist paths for display below
+                        st.session_state["py3d_glb"] = _glb_p
+                        st.session_state["py3d_ext"] = _ext_p
+                        st.session_state["py3d_int"] = _int_p
+                        st.rerun()
+                    except Exception as _py3d_err:
+                        st.error(f"Pure-Python 3D generation failed: {_py3d_err}")
 
         has_ext = os.path.exists(exterior_render_path)
         has_int = os.path.exists(interior_render_path)
@@ -975,6 +1059,40 @@ def main():
                     st.image(interior_render_path, caption="Furnished Interior Cutaway (Top-Down 45° Dollhouse View)", use_container_width=True)
         else:
             st.info("👆 Click **'Render High-Res Dual Views & Export GLB'** above to compile the 3D model and render both isometric exterior and interior dollhouse cutaway views.")
+
+        # Pure-Python render outputs (Cloud fallback)
+        _py_glb = st.session_state.get("py3d_glb")
+        _py_ext = st.session_state.get("py3d_ext")
+        _py_int = st.session_state.get("py3d_int")
+        if _py_ext and os.path.exists(_py_ext) or _py_int and os.path.exists(_py_int or ""):
+            st.markdown("### 📸 Pure-Python 3D Renders")
+            _rc1, _rc2 = st.columns(2)
+            with _rc1:
+                if _py_ext and os.path.exists(_py_ext):
+                    st.image(_py_ext, caption="Exterior Isometric (Pure-Python matplotlib)", use_container_width=True)
+            with _rc2:
+                if _py_int and os.path.exists(_py_int):
+                    st.image(_py_int, caption="Interior Cutaway (Pure-Python matplotlib)", use_container_width=True)
+            # Download buttons
+            _dl1, _dl2, _dl3 = st.columns(3)
+            with _dl1:
+                if _py_glb and os.path.exists(_py_glb):
+                    with open(_py_glb, "rb") as _f:
+                        st.download_button("📦 Download GLB", _f.read(),
+                            file_name=os.path.basename(_py_glb), mime="model/gltf-binary",
+                            use_container_width=True)
+            with _dl2:
+                if _py_ext and os.path.exists(_py_ext):
+                    with open(_py_ext, "rb") as _f:
+                        st.download_button("🖼️ Download Exterior PNG", _f.read(),
+                            file_name=os.path.basename(_py_ext), mime="image/png",
+                            use_container_width=True)
+            with _dl3:
+                if _py_int and os.path.exists(_py_int):
+                    with open(_py_int, "rb") as _f:
+                        st.download_button("🖼️ Download Cutaway PNG", _f.read(),
+                            file_name=os.path.basename(_py_int), mime="image/png",
+                            use_container_width=True)
 
     # TAB 6: CAD / PDF / GLB Export Center
     with tab6:

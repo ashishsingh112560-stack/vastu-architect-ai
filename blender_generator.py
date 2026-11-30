@@ -812,6 +812,309 @@ def export_floorplan_to_blender(floorplan_data: Dict[str, Any], output_blend_pat
 
 
 # ---------------------------------------------------------------------------
+# PURE-PYTHON FALLBACK: Binary GLB 2.0 + Matplotlib Dual-View Renders
+# (Used automatically on Streamlit Community Cloud where Blender is absent)
+# ---------------------------------------------------------------------------
+
+def _pack_gltf_binary(gltf_dict: dict, bin_data: bytes) -> bytes:
+    """
+    Pack a GLTF JSON dict + binary buffer into a valid binary GLB 2.0 file.
+    GLB format: 12-byte header + JSON chunk + BIN chunk, all 4-byte aligned.
+    """
+    import struct as _struct
+
+    json_bytes = json.dumps(gltf_dict, separators=(",", ":")).encode("utf-8")
+    # Pad JSON chunk to 4-byte boundary with spaces (0x20)
+    json_pad = (4 - len(json_bytes) % 4) % 4
+    json_chunk = json_bytes + b" " * json_pad
+
+    # Pad BIN chunk to 4-byte boundary with zeros
+    bin_pad = (4 - len(bin_data) % 4) % 4
+    bin_chunk = bin_data + b"\x00" * bin_pad
+
+    total_len = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
+
+    header = _struct.pack("<III", 0x46546C67, 2, total_len)          # magic, version, length
+    json_chunk_header = _struct.pack("<II", len(json_chunk), 0x4E4F534A)  # JSON type
+    bin_chunk_header  = _struct.pack("<II", len(bin_chunk),  0x004E4942)  # BIN type
+
+    return header + json_chunk_header + json_chunk + bin_chunk_header + bin_chunk
+
+
+def _box_mesh(x: float, y: float, z: float, w: float, d: float, h: float):
+    """
+    Return (positions_list, indices_list) for an axis-aligned box.
+    Origin at (x, y, z), dimensions w × d × h.
+    """
+    verts = [
+        # bottom face
+        (x,   y,   z),   (x+w, y,   z),   (x+w, y+d, z),   (x,   y+d, z),
+        # top face
+        (x,   y,   z+h), (x+w, y,   z+h), (x+w, y+d, z+h), (x,   y+d, z+h),
+    ]
+    tris = [
+        0,1,2, 0,2,3,   # -Z
+        4,6,5, 4,7,6,   # +Z
+        0,4,5, 0,5,1,   # -Y
+        2,6,7, 2,7,3,   # +Y
+        0,3,7, 0,7,4,   # -X
+        1,5,6, 1,6,2,   # +X
+    ]
+    return verts, tris
+
+
+def generate_python_glb_and_dual_views(
+    floorplan,
+    output_dir: str = "output"
+) -> Tuple[str, str, str]:
+    """
+    Pure-Python fallback for environments without Blender (e.g. Streamlit Community Cloud).
+
+    Builds:
+      1. A valid binary .glb (GLTF 2.0) mesh of the house walls, floor slab, and roof.
+      2. Two high-resolution matplotlib 3D PNG renders:
+         - Exterior isometric view
+         - Interior cutaway view (front wall removed)
+
+    Args:
+        floorplan: FloorPlan dataclass or dict with rooms, plot info, floors count.
+        output_dir: Directory to write output files into.
+
+    Returns:
+        (glb_path, exterior_png_path, interior_png_path)
+    """
+    import struct as _struct
+    import math
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    # --- Normalise input (supports both dataclass and dict) ---
+    if hasattr(floorplan, "__dict__"):
+        fp_id = getattr(floorplan, "id", "house")
+        rooms = getattr(floorplan, "rooms", [])
+        plot_w = float(getattr(floorplan, "plot_width_ft", 30))
+        plot_d = float(getattr(floorplan, "plot_length_ft", 50))
+        n_floors = int(getattr(floorplan, "floors", 1))
+    else:
+        fp_id = floorplan.get("id", "house")
+        rooms  = floorplan.get("rooms", [])
+        plot_w = float(floorplan.get("plot_width_ft", floorplan.get("plot_width", 30)))
+        plot_d = float(floorplan.get("plot_length_ft", floorplan.get("plot_length", 50)))
+        n_floors = int(floorplan.get("floors", 1))
+
+    floor_h = 10.0   # feet per floor
+    wall_t  = 0.75   # 9-inch outer wall
+    plinth_h = 1.5   # raised stone plinth
+    roof_t  = 0.5
+
+    # --- Build geometry: collect all boxes ---
+    all_positions: List[float] = []
+    all_indices:  List[int]   = []
+    idx_offset = 0
+
+    def add_box(x, y, z, w, d, h):
+        nonlocal idx_offset
+        verts, tris = _box_mesh(x, y, z, w, d, h)
+        for v in verts:
+            all_positions.extend(v)
+        for i in tris:
+            all_indices.append(i + idx_offset)
+        idx_offset += len(verts)
+
+    total_h = n_floors * floor_h
+
+    # Plinth slab
+    add_box(0, 0, 0, plot_w, plot_d, plinth_h)
+
+    for fl in range(n_floors):
+        base_z = plinth_h + fl * floor_h
+        # Floor slab
+        add_box(0, 0, base_z, plot_w, plot_d, 0.3)
+        # Outer walls (four sides, 9" thick)
+        add_box(0,              0,              base_z, plot_w,  wall_t, floor_h)  # front
+        add_box(0,              plot_d-wall_t,  base_z, plot_w,  wall_t, floor_h)  # back
+        add_box(0,              wall_t,         base_z, wall_t,  plot_d-2*wall_t, floor_h)  # left
+        add_box(plot_w-wall_t,  wall_t,         base_z, wall_t,  plot_d-2*wall_t, floor_h)  # right
+
+        # Interior room partitions (4.5" inner walls)
+        inner_t = 0.375
+        if rooms:
+            for rm in rooms:
+                try:
+                    rx = float(rm.x if hasattr(rm, "x") else rm.get("x", 0))
+                    ry = float(rm.y if hasattr(rm, "y") else rm.get("y", 0))
+                    rw = float(rm.width if hasattr(rm, "width") else rm.get("width", 0))
+                    rd = float(rm.depth if hasattr(rm, "depth") else rm.get("depth", rw))
+                    # Only draw partition walls for rooms not on the perimeter
+                    if rx > wall_t:
+                        add_box(rx, ry, base_z, inner_t, rd, floor_h * 0.95)
+                    if ry > wall_t:
+                        add_box(rx, ry, base_z, rw, inner_t, floor_h * 0.95)
+                except Exception:
+                    pass
+
+    # Roof slab
+    roof_z = plinth_h + n_floors * floor_h
+    add_box(0, 0, roof_z, plot_w, plot_d, roof_t)
+
+    # --- Pack GLB binary ---
+    pos_bytes = _struct.pack(f"<{len(all_positions)}f", *all_positions)
+    idx_bytes = _struct.pack(f"<{len(all_indices)}H", *all_indices)
+    pos_offset = 0
+    idx_offset_bytes = len(pos_bytes)
+    # Align idx_offset to 4 bytes
+    if idx_offset_bytes % 4 != 0:
+        pad = 4 - idx_offset_bytes % 4
+        idx_offset_bytes += pad
+        pos_bytes = pos_bytes + b"\x00" * pad
+
+    bin_buffer = pos_bytes + idx_bytes
+
+    n_verts = len(all_positions) // 3
+    n_indices = len(all_indices)
+
+    # Bounding box for positions
+    xs = all_positions[0::3]; ys = all_positions[1::3]; zs = all_positions[2::3]
+    pos_min = [min(xs), min(ys), min(zs)]
+    pos_max = [max(xs), max(ys), max(zs)]
+
+    gltf = {
+        "asset": {"version": "2.0", "generator": "VastuArchitectAI-PurePython"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{
+            "name": "House",
+            "primitives": [{
+                "attributes": {"POSITION": 0},
+                "indices": 1,
+                "mode": 4
+            }]
+        }],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "byteOffset": 0,
+                "componentType": 5126,  # FLOAT
+                "count": n_verts,
+                "type": "VEC3",
+                "min": pos_min,
+                "max": pos_max
+            },
+            {
+                "bufferView": 1,
+                "byteOffset": 0,
+                "componentType": 5123,  # UNSIGNED_SHORT
+                "count": n_indices,
+                "type": "SCALAR"
+            }
+        ],
+        "bufferViews": [
+            {
+                "buffer": 0,
+                "byteOffset": pos_offset,
+                "byteLength": len(pos_bytes),
+                "target": 34962  # ARRAY_BUFFER
+            },
+            {
+                "buffer": 0,
+                "byteOffset": len(pos_bytes),
+                "byteLength": len(idx_bytes),
+                "target": 34963  # ELEMENT_ARRAY_BUFFER
+            }
+        ],
+        "buffers": [{"byteLength": len(bin_buffer)}]
+    }
+
+    glb_bytes = _pack_gltf_binary(gltf, bin_buffer)
+    glb_path = os.path.join(output_dir, f"{fp_id}_python3d.glb")
+    with open(glb_path, "wb") as f:
+        f.write(glb_bytes)
+
+    # --- Matplotlib dual-view renders ---
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+        import numpy as np
+
+        def _make_box_faces(x, y, z, w, d, h):
+            """Return 6 faces (each a list of 4 vertices) for a box."""
+            faces = [
+                [(x,y,z),(x+w,y,z),(x+w,y+d,z),(x,y+d,z)],       # bottom
+                [(x,y,z+h),(x+w,y,z+h),(x+w,y+d,z+h),(x,y+d,z+h)],# top
+                [(x,y,z),(x+w,y,z),(x+w,y,z+h),(x,y,z+h)],         # front
+                [(x,y+d,z),(x+w,y+d,z),(x+w,y+d,z+h),(x,y+d,z+h)],# back
+                [(x,y,z),(x,y+d,z),(x,y+d,z+h),(x,y,z+h)],         # left
+                [(x+w,y,z),(x+w,y+d,z),(x+w,y+d,z+h),(x+w,y,z+h)],# right
+            ]
+            return faces
+
+        boxes = [
+            # (x, y, z, w, d, h, facecolor, alpha)
+            (0, 0, 0,          plot_w, plot_d, plinth_h, "#C9B79C", 1.0),  # plinth
+        ]
+        for fl in range(n_floors):
+            bz = plinth_h + fl * floor_h
+            boxes += [
+                (0, 0, bz,             plot_w, plot_d, 0.3,     "#D8CAAA", 0.9),  # floor slab
+                (0, 0, bz,             plot_w, wall_t, floor_h, "#B8A882", 0.85), # front wall
+                (0, plot_d-wall_t, bz, plot_w, wall_t, floor_h, "#B8A882", 0.85), # back wall
+                (0, wall_t, bz,        wall_t, plot_d-2*wall_t, floor_h, "#C2AC88", 0.85), # left
+                (plot_w-wall_t, wall_t, bz, wall_t, plot_d-2*wall_t, floor_h, "#C2AC88", 0.85), # right
+            ]
+        boxes.append((0, 0, roof_z, plot_w, plot_d, roof_t, "#A0896A", 1.0))  # roof
+
+        def _render(ax, skip_front=False):
+            for (bx, by, bz, bw, bd, bh, fc, alpha) in boxes:
+                faces = _make_box_faces(bx, by, bz, bw, bd, bh)
+                if skip_front:
+                    faces = faces[1:]  # remove front face for cutaway
+                poly = Poly3DCollection(faces, alpha=alpha, linewidth=0.4, edgecolor="#665E52")
+                poly.set_facecolor(fc)
+                ax.add_collection3d(poly)
+            ax.set_xlim(0, plot_w); ax.set_ylim(0, plot_d)
+            ax.set_zlim(0, roof_z + roof_t + 2)
+            ax.set_xlabel("Width (ft)"); ax.set_ylabel("Depth (ft)"); ax.set_zlabel("Height (ft)")
+
+        # Exterior isometric view
+        fig1 = plt.figure(figsize=(14, 10), dpi=150, facecolor="#EAE0C8")
+        ax1 = fig1.add_subplot(111, projection="3d", facecolor="#EAE0C8")
+        _render(ax1, skip_front=False)
+        ax1.view_init(elev=28, azim=225)
+        ax1.set_title(f"Exterior Isometric — {fp_id}\n{plot_w:.0f}′ × {plot_d:.0f}′ · {n_floors} Floor(s)",
+                      fontsize=13, color="#1E1B18", pad=14)
+        plt.tight_layout()
+        ext_png = os.path.join(output_dir, f"{fp_id}_exterior_render.png")
+        fig1.savefig(ext_png, dpi=150, bbox_inches="tight", facecolor="#EAE0C8")
+        plt.close(fig1)
+
+        # Interior cutaway view (front walls removed)
+        fig2 = plt.figure(figsize=(14, 10), dpi=150, facecolor="#EAE0C8")
+        ax2 = fig2.add_subplot(111, projection="3d", facecolor="#EAE0C8")
+        _render(ax2, skip_front=True)
+        ax2.view_init(elev=35, azim=200)
+        ax2.set_title(f"Interior Cutaway — {fp_id}\n{plot_w:.0f}′ × {plot_d:.0f}′ · {n_floors} Floor(s)",
+                      fontsize=13, color="#1E1B18", pad=14)
+        plt.tight_layout()
+        int_png = os.path.join(output_dir, f"{fp_id}_interior_cutaway.png")
+        fig2.savefig(int_png, dpi=150, bbox_inches="tight", facecolor="#EAE0C8")
+        plt.close(fig2)
+
+    except ImportError:
+        # matplotlib not available — write placeholder PNGs
+        ext_png = os.path.join(output_dir, f"{fp_id}_exterior_render.png")
+        int_png = os.path.join(output_dir, f"{fp_id}_interior_cutaway.png")
+        with open(ext_png, "wb") as f:
+            f.write(b"")
+        with open(int_png, "wb") as f:
+            f.write(b"")
+
+    return glb_path, ext_png, int_png
+
+
+# ---------------------------------------------------------------------------
 # CLI ENTRY POINT (Evaluated by Blender's Python runtime)
 # ---------------------------------------------------------------------------
 

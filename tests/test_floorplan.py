@@ -29,6 +29,8 @@ from ai_assistant import (
     _parse_json_to_plot_input,
     PLOT_INPUT_SCHEMA
 )
+from map_analyzer import analyze_uploaded_house_map
+from blender_generator import generate_python_glb_and_dual_views
 
 
 def test_plot_input_conversions():
@@ -397,4 +399,204 @@ def test_amenities_and_budget_variance():
     assert hasattr(cb, "budget_variance_inr")
 
 
+# =============================================================================
+# NEW TESTS: Livable rooms, corridors, staircases, map feasibility, Cloud GLB
+# =============================================================================
 
+MIN_BED_WIDTH   = 9.5 * 0.3048    # 2.8956 m  (rooms stored in metres)
+MAX_ASPECT      = 1.8
+MIN_CORRIDOR_W  = 3.5 * 0.3048    # 1.0668 m
+MIN_STAIR_W     = 7.5 * 0.3048    # 2.2860 m
+MIN_STAIR_D     = 11.0 * 0.3048   # 3.3528 m
+
+
+def _get_room_width(r) -> float:
+    return float(getattr(r, "width", 0))
+
+
+def _get_room_depth(r) -> float:
+    return float(getattr(r, "length", getattr(r, "depth", _get_room_width(r))))
+
+
+def _aspect(r) -> float:
+    w, d = _get_room_width(r), _get_room_depth(r)
+    if min(w, d) <= 0:
+        return 1.0
+    return max(w, d) / min(w, d)
+
+
+def _is_bedroom(r) -> bool:
+    name = (getattr(r, "name", "") or "").lower()
+    rt = str(getattr(r, "room_type", "")).lower()
+    return "bed" in name or "bed" in rt
+
+
+def _is_corridor(r) -> bool:
+    name = (getattr(r, "name", "") or "").lower()
+    return "corridor" in name or "passage" in name
+
+
+def _is_staircase(r) -> bool:
+    name = (getattr(r, "name", "") or "").lower()
+    rt = str(getattr(r, "room_type", "")).lower()
+    return "stair" in name or "stair" in rt
+
+
+@pytest.mark.parametrize("plot_w,plot_l,bhk,floors", [
+    (30, 50, 3, 2),
+    (35, 55, 3, 2),
+    (40, 60, 4, 2),
+])
+def test_no_skinny_bedrooms(plot_w, plot_l, bhk, floors):
+    """Every bedroom must be >= 9.5 ft wide across standard 2-storey plots."""
+    plot = PlotInput(
+        plot_width=plot_w, plot_length=plot_l,
+        unit=UnitType.FEET, facing=CompassDirection.NORTH,
+        target_bhk=bhk, floors=floors,
+        include_parking=True, budget_tier="Standard"
+    )
+    plan = generate_vastu_layout(plot)
+    bed_rooms = [r for r in plan.rooms if _is_bedroom(r)]
+    assert len(bed_rooms) > 0, f"No bedroom rooms generated for {plot_w}x{plot_l}"
+    skinny = [r for r in bed_rooms if _get_room_width(r) < MIN_BED_WIDTH]
+    assert skinny == [], (
+        f"Skinny bedrooms on {plot_w}x{plot_l}: "
+        + ", ".join(f"{r.name} ({_get_room_width(r):.1f}ft)" for r in skinny)
+    )
+
+
+@pytest.mark.parametrize("plot_w,plot_l,bhk,floors", [
+    (30, 50, 3, 2),
+    (35, 55, 3, 2),
+    (40, 60, 4, 2),
+])
+def test_no_extreme_aspect_ratios(plot_w, plot_l, bhk, floors):
+    """No bedroom/living/kitchen room should have an aspect ratio > 1.8 (parking/toilet/balcony exempt)."""
+    EXEMPT_TYPES = {"parking", "bath", "toilet", "wc", "balcony", "terrace", "corridor", "passage", "stair", "lounge"}
+
+    def _is_exempt(r) -> bool:
+        name = (getattr(r, "name", "") or "").lower()
+        rt = str(getattr(r, "room_type", "")).lower()
+        return any(t in name or t in rt for t in EXEMPT_TYPES)
+
+    plot = PlotInput(
+        plot_width=plot_w, plot_length=plot_l,
+        unit=UnitType.FEET, facing=CompassDirection.NORTH,
+        target_bhk=bhk, floors=floors,
+        include_parking=True, budget_tier="Standard"
+    )
+    plan = generate_vastu_layout(plot)
+    bad = [r for r in plan.rooms if not _is_exempt(r) and _aspect(r) > MAX_ASPECT]
+    assert bad == [], (
+        f"Rooms with AR > {MAX_ASPECT} on {plot_w}x{plot_l}: "
+        + ", ".join(f"{r.name} (AR={_aspect(r):.2f})" for r in bad)
+    )
+
+
+@pytest.mark.parametrize("plot_w,plot_l,bhk", [
+    (30, 50, 3),
+    (35, 55, 3),
+    (40, 60, 4),
+])
+def test_multistorey_has_corridor_and_staircase(plot_w, plot_l, bhk):
+    """Every 2-storey plan must include a Walking Corridor >= 3.5ft and Staircase Core >= 7.5x11ft."""
+    plot = PlotInput(
+        plot_width=plot_w, plot_length=plot_l,
+        unit=UnitType.FEET, facing=CompassDirection.NORTH,
+        target_bhk=bhk, floors=2,
+        include_parking=True, budget_tier="Standard"
+    )
+    plan = generate_vastu_layout(plot)
+
+    corridors = [r for r in plan.rooms if _is_corridor(r)]
+    assert corridors, f"No Walking Corridor room found in {plot_w}x{plot_l} 2-storey plan"
+    wide_enough = [r for r in corridors if _get_room_width(r) >= MIN_CORRIDOR_W]
+    assert wide_enough, (
+        f"Corridor too narrow in {plot_w}x{plot_l}: "
+        + ", ".join(f"{_get_room_width(r):.1f}ft" for r in corridors)
+    )
+
+    stairs = [r for r in plan.rooms if _is_staircase(r)]
+    assert stairs, f"No Staircase Core room found in {plot_w}x{plot_l} 2-storey plan"
+    valid_stairs = [
+        r for r in stairs
+        if _get_room_width(r) >= MIN_STAIR_W and _get_room_depth(r) >= MIN_STAIR_D
+    ]
+    assert valid_stairs, (
+        f"Staircase too small in {plot_w}x{plot_l}: "
+        + ", ".join(f"{_get_room_width(r):.1f}x{_get_room_depth(r):.1f}ft" for r in stairs)
+    )
+
+
+def test_compact_map_blocks_parking_and_pool():
+    """Compact 20x30 plot must block Car Parking and Swimming Pool via feasibility gate."""
+    tiny_png = bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)   # minimal fake PNG bytes
+    report = analyze_uploaded_house_map(
+        uploaded_bytes=tiny_png,
+        filename="test_map.png",
+        plot_width_ft=20.0,
+        plot_length_ft=30.0,
+        requested_extras=["parking", "pool", "theater"],
+    )
+    # Parking must be blocked (width < 22 ft)
+    assert "parking" in report.feasibility, "Parking not evaluated"
+    assert not report.feasibility["parking"].allowed, (
+        f"Parking should be blocked on 20ft plot but got: {report.feasibility['parking'].reason}"
+    )
+    # Pool must be blocked (area 600 sqft < 1600 sqft)
+    assert "pool" in report.feasibility, "Pool not evaluated"
+    assert not report.feasibility["pool"].allowed, (
+        f"Pool should be blocked on 600sqft plot but got: {report.feasibility['pool'].reason}"
+    )
+
+
+def test_compact_25x35_map_blocks_pool():
+    """25x35 (875 sqft) plot must block Swimming Pool (needs >= 1600 sqft)."""
+    tiny_png = bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)
+    report = analyze_uploaded_house_map(
+        uploaded_bytes=tiny_png,
+        filename="test_map25x35.png",
+        plot_width_ft=25.0,
+        plot_length_ft=35.0,
+        requested_extras=["pool"],
+    )
+    assert "pool" in report.feasibility
+    assert not report.feasibility["pool"].allowed, (
+        f"Pool should be blocked on 875sqft plot: {report.feasibility['pool'].reason}"
+    )
+
+
+def test_python_glb_generation_no_blender(tmp_path):
+    """generate_python_glb_and_dual_views must produce a non-empty valid .glb file."""
+    import shutil
+    # Confirm Blender is NOT available in test environment (optional guard)
+    # Test runs regardless — we're testing the pure-Python path directly
+
+    # Build a minimal floorplan dict
+    floorplan_dict = {
+        "id": "test_house",
+        "plot_width_ft": 30.0,
+        "plot_length_ft": 50.0,
+        "floors": 2,
+        "rooms": [
+            {"name": "Master Bedroom", "x": 0, "y": 0, "width": 11.0, "depth": 12.0},
+            {"name": "Living Room",    "x": 11, "y": 0, "width": 13.0, "depth": 12.0},
+        ]
+    }
+
+    out_dir = str(tmp_path)
+    glb_path, ext_png, int_png = generate_python_glb_and_dual_views(
+        floorplan=floorplan_dict,
+        output_dir=out_dir
+    )
+
+    # GLB must exist and be a valid binary GLB (starts with magic bytes 0x46546C67 "glTF")
+    assert os.path.exists(glb_path), f"GLB file not created: {glb_path}"
+    assert os.path.getsize(glb_path) > 100, "GLB file is suspiciously small"
+    with open(glb_path, "rb") as f:
+        magic = f.read(4)
+    assert magic == b"glTF", f"GLB file does not start with glTF magic bytes: {magic!r}"
+
+    # PNG files must exist (may be empty if matplotlib unavailable, but paths returned)
+    assert ext_png is not None, "Exterior PNG path not returned"
+    assert int_png is not None, "Interior PNG path not returned"

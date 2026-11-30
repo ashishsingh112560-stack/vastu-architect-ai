@@ -864,10 +864,113 @@ def render_interactive_3d_viewer(
 
         const FLOOR_H = 3.0;
         const WALL_FULL_H = 2.65;
+        const OUTER_WALL_T = 0.23;   // 9" (≈0.75ft → 0.23m in scene units)
+        const INNER_WALL_T = 0.11;   // 4.5" (≈0.375ft → 0.11m)
+        const PLINTH_H = 0.46;       // 1.5ft raised stone plinth
         const floorGroups = [];
         const roomRecords = [];
         const clickTargets = [];
         const smartWalls = [];
+
+        // ── Raised Stone Plinth ───────────────────────────────────────────
+        const plinthMat = new THREE.MeshStandardMaterial({{ color: 0xC9B79C, roughness: 0.88 }});
+        const plinthMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(plotW + 0.46, PLINTH_H, plotL + 0.46), plinthMat
+        );
+        plinthMesh.position.set(plotW / 2, PLINTH_H / 2 - 0.01, plotL / 2);
+        plinthMesh.receiveShadow = true;
+        scene.add(plinthMesh);
+
+        // Helper: add a sunshade chajja above a window
+        function addChajja(parent, wx, wy, wz, wWidth) {{
+            const chajjaMat = new THREE.MeshStandardMaterial({{ color: 0xD4C4A0, roughness: 0.75 }});
+            const c = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.3, 0.06, 0.55), chajjaMat);
+            c.position.set(wx, wy + 0.72, wz - 0.28);
+            c.castShadow = true;
+            parent.add(c);
+        }}
+
+        // Helper: build a 3D staircase flight with handrails
+        function buildStaircase(parent, rw, rl, floorH) {{
+            const nSteps = 14;
+            const stepH = floorH / nSteps;
+            const stepD = rl / nSteps;
+            const stepMat = new THREE.MeshStandardMaterial({{ color: 0xC4AC88, roughness: 0.70 }});
+            const railMat = new THREE.MeshStandardMaterial({{ color: 0xB58225, roughness: 0.30, metalness: 0.65 }});
+            for (let s = 0; s < nSteps; s++) {{
+                const tread = new THREE.Mesh(
+                    new THREE.BoxGeometry(rw * 0.80, stepH, stepD),
+                    stepMat
+                );
+                tread.position.set(0, (s + 0.5) * stepH, (-rl / 2) + (s + 0.5) * stepD);
+                tread.castShadow = true;
+                parent.add(tread);
+            }}
+            // Handrails (two sides)
+            [-1, 1].forEach(side => {{
+                const rail = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.05, floorH * 0.92, rl * 0.9),
+                    railMat
+                );
+                rail.position.set(side * rw * 0.37, floorH * 0.46, 0);
+                parent.add(rail);
+            }});
+        }}
+
+        // Helper: glazed window panel with frame
+        function buildWindow(parent, wx, wy, wz, wW, wH, faceNX, faceNZ) {{
+            const frameMat = new THREE.MeshStandardMaterial({{ color: 0x8B6D44, roughness: 0.60 }});
+            const glassMat = new THREE.MeshPhysicalMaterial({{
+                color: 0xB8D4E8, roughness: 0.05, transmission: 0.78, transparent: true, opacity: 0.55
+            }});
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(
+                faceNZ !== 0 ? wW : 0.08,
+                wH + 0.08,
+                faceNX !== 0 ? wW : 0.08
+            ), frameMat);
+            frame.position.set(wx, wy, wz);
+            parent.add(frame);
+            const pane = new THREE.Mesh(new THREE.BoxGeometry(
+                faceNZ !== 0 ? wW * 0.88 : 0.04,
+                wH * 0.88,
+                faceNX !== 0 ? wW * 0.88 : 0.04
+            ), glassMat);
+            pane.position.set(wx, wy, wz);
+            parent.add(pane);
+            addChajja(parent, wx, wy, wz + faceNZ * 0.1, wW);
+        }}
+
+        // Helper: build balcony glass railing
+        function buildBalconyRailing(parent, rw, rl) {{
+            const glassMat = new THREE.MeshPhysicalMaterial({{
+                color: 0xC8DEEE, roughness: 0.05, transmission: 0.72,
+                transparent: true, opacity: 0.48
+            }});
+            const postMat = new THREE.MeshStandardMaterial({{ color: 0xB58225, metalness: 0.75, roughness: 0.25 }});
+            // Front railing panel
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(rw - 0.1, 0.9, 0.04), glassMat);
+            panel.position.set(0, 0.46, -rl / 2 + 0.02);
+            parent.add(panel);
+            // Posts
+            for (let p = -1; p <= 1; p++) {{
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.0, 0.05), postMat);
+                post.position.set(p * (rw / 2 - 0.1), 0.50, -rl / 2 + 0.02);
+                parent.add(post);
+            }}
+        }}
+
+        // Helper: wooden main entrance door
+        function buildMainDoor(parent, doorW, wallH) {{
+            const doorMat = new THREE.MeshStandardMaterial({{ color: 0x7A4A1E, roughness: 0.65 }});
+            const handleMat = new THREE.MeshStandardMaterial({{ color: 0xB58225, metalness: 0.80, roughness: 0.20 }});
+            const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, wallH * 0.82, 0.08), doorMat);
+            door.position.set(0, wallH * 0.41, 0);
+            parent.add(door);
+            const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), handleMat);
+            handle.position.set(doorW * 0.38, wallH * 0.42, 0.06);
+            parent.add(handle);
+        }}
+
 
         for (let i = 0; i < numFloors; i++) {{
             const fg = new THREE.Group();
@@ -909,8 +1012,10 @@ def render_interactive_3d_viewer(
             wireEdges.position.y = WALL_FULL_H / 2;
             rg.add(wireEdges);
 
-            // 4 Smart Auto-Cutaway Walls
-            const t = 0.15;
+            // 4 Smart Auto-Cutaway Walls — differentiated outer vs inner thickness
+            const rn_low = (r.name || '').toLowerCase();
+            const isOuter = true; // all rooms share outer shell; use OUTER_WALL_T for perimeter
+            const t = rn_low.includes('corridor') || rn_low.includes('passage') ? INNER_WALL_T : OUTER_WALL_T;
             const wMat = new THREE.MeshStandardMaterial({{ color: wallColor, roughness: 0.80 }});
             const wDefs = [
                 {{ w: rw, d: t, x: 0, z: -rl / 2 + t / 2, nx: 0, nz: -1 }},
@@ -919,9 +1024,9 @@ def render_interactive_3d_viewer(
                 {{ w: t, d: rl - t * 2, x: rw / 2 - t / 2, z: 0, nx: 1, nz: 0 }},
             ];
             const solidMeshes = [slab];
-            wDefs.forEach(wd => {{
+            wDefs.forEach((wd, wi) => {{
                 const geo = new THREE.BoxGeometry(wd.w, WALL_FULL_H, wd.d);
-                geo.translate(0, WALL_FULL_H / 2, 0); // pivot at floor
+                geo.translate(0, WALL_FULL_H / 2, 0);
                 const mesh = new THREE.Mesh(geo, wMat.clone());
                 mesh.position.set(wd.x, 0, wd.z);
                 mesh.castShadow = true; mesh.receiveShadow = true;
@@ -930,7 +1035,42 @@ def render_interactive_3d_viewer(
                 solidMeshes.push(mesh);
                 clickTargets.push(mesh);
                 smartWalls.push({{ mesh, nx: wd.nx, nz: wd.nz, worldX: cx + wd.x, worldZ: cz + wd.z, targetScaleY: 1.0 }});
+
+                // Add glazed windows on exterior-facing walls (front & back)
+                if (!rn_low.includes('bath') && !rn_low.includes('stair') && !rn_low.includes('corridor')) {{
+                    if (wi === 0) {{ // front wall — add window + chajja
+                        buildWindow(rg, 0, WALL_FULL_H * 0.52, wd.z - 0.06, Math.min(rw * 0.42, 1.4), 0.9, 0, -1);
+                    }}
+                    if (wi === 1 && fIdx === 0) {{ // back wall ground floor
+                        buildWindow(rg, 0, WALL_FULL_H * 0.52, wd.z + 0.06, Math.min(rw * 0.38, 1.2), 0.85, 0, 1);
+                    }}
+                }}
+
+                // Add main door on front wall of living/foyer on ground floor
+                if (wi === 0 && fIdx === 0 && (rn_low.includes('living') || rn_low.includes('foyer') || rn_low.includes('lobby'))) {{
+                    buildMainDoor(rg, 1.1, WALL_FULL_H);
+                }}
             }});
+
+            // Staircase — replace plain walls with 3D stepped flight
+            if (rn_low.includes('stair')) {{
+                rg.children = rg.children.filter(c => c === slab || c === wireEdges || c === hlPlate);
+                buildStaircase(rg, rw, rl, FLOOR_H);
+            }}
+
+            // Balcony — add glass railings instead of solid walls
+            if (rn_low.includes('balcony') || rn_low.includes('terrace')) {{
+                buildBalconyRailing(rg, rw, rl);
+            }}
+
+            // Corridor — add doorway cutout visual (lower wall height)
+            if (rn_low.includes('corridor') || rn_low.includes('passage')) {{
+                rg.children.forEach(c => {{
+                    if (c.userData && c.userData.roomId) {{
+                        c.scale.y = 0.42; // doorway-height corridor walls
+                    }}
+                }});
+            }}
 
             const furn = buildFurniture(r);
             rg.add(furn);

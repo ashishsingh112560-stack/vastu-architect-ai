@@ -77,7 +77,67 @@ def get_palette(theme_mode: str = "vellum") -> Dict[str, str]:
     }
 
 
-def inject_custom_theme(theme_mode: str = "vellum"):
+def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
+    # Call landing chrome injection when needed
+    if view_mode == "landing":
+        # Hide Streamlit UI chrome and force full‑bleed layout
+        landing_css = f"""
+        <style>
+        [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer {{
+            display: none !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
+        [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"], .main .block-container, [data-testid="stElementContainer"], [data-testid="stCustomComponentV1"] {{
+            max-width: 100vw !important;
+            width: 100vw !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            overflow-x: hidden !important;
+        }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
+        iframe[title="streamlit_components_v1.html_v1"], [data-testid="stCustomComponentV1"] {{
+            width: 100vw !important;
+            max-width: 100vw !important;
+            border: none !important;
+            display: block !important;
+            margin: 0 !important;
+        }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
+        </style>
+        """
+        st.markdown(landing_css, unsafe_allow_html=True)
+
     """Injects Playfair Display, Plus Jakarta Sans, JetBrains Mono, and technical-plate theme rules."""
     p = get_palette(theme_mode)
     custom_css = f"""
@@ -98,12 +158,32 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         --font-ui: 'Plus Jakarta Sans', -apple-system, sans-serif;
         --font-mono: 'JetBrains Mono', monospace;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     header, #MainMenu, footer {{
         visibility: hidden !important;
         height: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     .stApp {{
@@ -116,12 +196,32 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         color: var(--color-ink) !important;
         font-family: var(--font-ui) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     h1, h2, h3, .brand-title {{
         font-family: var(--font-display) !important;
         letter-spacing: -0.02em !important;
         color: var(--color-ink) !important;
         font-weight: 800 !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     h4, h5, h6, .sub-heading {{
@@ -130,6 +230,16 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         color: var(--color-ink) !important;
         font-weight: 700 !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     p,
     span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons):not([class*="icon"]):not([data-testid*="Icon"]),
@@ -137,6 +247,16 @@ def inject_custom_theme(theme_mode: str = "vellum"):
     .text-secondary {{
         font-family: var(--font-ui) !important;
         color: var(--color-muted) !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     [data-testid="stIconMaterial"],
@@ -161,16 +281,46 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         -webkit-font-feature-settings: 'liga' !important;
         -webkit-font-smoothing: antialiased !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .tech-mono, [data-testid="stMetricValue"], [data-testid="stMetricDelta"], code, pre {{
         font-family: var(--font-mono) !important;
         font-variant-numeric: tabular-nums !important;
         color: var(--color-ink) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     section[data-testid="stSidebar"] {{
         background-color: {p['sidebar_bg']} !important;
         border-right: 1px solid var(--border-hairline) !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     section[data-testid="stSidebar"] h1,
@@ -183,6 +333,16 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         padding-bottom: 8px !important;
         margin-bottom: 14px !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stButton > button {{
         background: var(--surface-card) !important;
@@ -194,12 +354,32 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         transition: all 0.22s var(--ease-spring) !important;
         padding: 0.5rem 1.1rem !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stButton > button:hover {{
         background: var(--surface-card-hover) !important;
         border-color: var(--color-primary) !important;
         color: var(--color-primary) !important;
         transform: translateY(-1px) !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     .stButton > button[kind="primary"],
@@ -210,12 +390,32 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         border: 1px solid var(--color-primary) !important;
         box-shadow: 0 3px 14px rgba(184, 74, 39, 0.28) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stButton > button[kind="primary"] p,
     .stButton > button[data-testid="baseButton-primary"] p,
     .stButton > button[kind="primary"] span,
     .stButton > button[data-testid="baseButton-primary"] span {{
         color: {p['btn_primary_fg']} !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     .stButton > button[kind="primary"]:hover,
@@ -225,6 +425,16 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         color: {p['btn_primary_fg']} !important;
         transform: translateY(-1px) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stDownloadButton > button {{
         background: var(--surface-card) !important;
@@ -233,10 +443,30 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         border-radius: 6px !important;
         transition: all 0.2s var(--ease-spring) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stDownloadButton > button:hover {{
         border-color: var(--color-primary) !important;
         color: var(--color-primary) !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     .stTabs [data-baseweb="tab-list"] {{
@@ -245,6 +475,16 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         padding: 5px !important;
         gap: 6px !important;
         border: 1px solid var(--border-hairline) !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     .stTabs [data-baseweb="tab"] {{
@@ -257,10 +497,30 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         border: none !important;
         background: transparent !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     .stTabs [aria-selected="true"] {{
         background: var(--color-primary) !important;
         color: {p['btn_primary_fg']} !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     input, select, textarea, .stTextInput > div > div, [data-baseweb="select"] > div {{
@@ -270,11 +530,31 @@ def inject_custom_theme(theme_mode: str = "vellum"):
         color: var(--color-ink) !important;
         font-family: var(--font-ui) !important;
     }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
+    }}
 
     [data-testid="stDataFrame"], [data-testid="stExpander"] {{
         background-color: var(--surface-card) !important;
         border: 1px solid var(--border-hairline) !important;
         border-radius: 8px !important;
+    }}
+    /* Alert box styling */
+    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
+        background: #F6F1E3 !important;
+        color: #1E1B18 !important;
+        border: 1px solid rgba(30, 27, 24, 0.22) !important;
+        border-left: 4px solid #B84A27 !important;
+    }}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
+        color: #1E1B18 !important;
     }}
 
     ::-webkit-scrollbar {{ width: 8px; height: 8px; }}

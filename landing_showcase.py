@@ -1,8 +1,8 @@
 """
 landing_showcase.py
 Editorial Architectural Opening Intro & Scroll-Choreographed Showcase for Vastu Architect AI.
-Strictly enforces the 5-token Neo-Vedic color palette:
-  #090B0E (Obsidian), #F4F2ED (Vellum), #8E95A2 (Slate), #D96B27 (Terracotta), #E5A93C (Vastu Brass)
+Warm Architectural Vellum palette:
+  #EAE0C8 (Vellum), #1E1B18 (Charcoal-Sepia Ink), #665E52 (Umber Slate), #B84A27 (Terracotta CTA), #B58225 (Brass Accent)
 """
 
 from __future__ import annotations
@@ -29,12 +29,12 @@ def render_landing_showcase(height: int = 860):
 
     <style>
         :root {
-            --obsidian: #090B0E;
-            --vellum: #F4F2ED;
-            --slate: #8E95A2;
-            --terracotta: #D96B27;
-            --brass: #E5A93C;
-            --hairline: rgba(244, 242, 237, 0.08);
+            --obsidian: #EAE0C8;
+            --vellum: #1E1B18;
+            --slate: #665E52;
+            --terracotta: #B84A27;
+            --brass: #B58225;
+            --hairline: rgba(30, 27, 24, 0.14);
             --ease-expo: cubic-bezier(0.76, 0, 0.24, 1);
             --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -47,11 +47,11 @@ def render_landing_showcase(height: int = 860):
 
         html, body {
             width: 100%;
-            min-height: 100%;
+            height: 100%;
             background-color: var(--obsidian);
             color: var(--vellum);
             font-family: 'Plus Jakarta Sans', sans-serif;
-            overflow-x: hidden;
+            overflow: hidden;
             scroll-behavior: smooth;
         }
 
@@ -1070,4 +1070,4 @@ def render_landing_showcase(height: int = 860):
 </body>
 </html>
 """
-    components.html(html_content, height=height, scrolling=True)
+    components.html(html_content, height=height, scrolling=False)
