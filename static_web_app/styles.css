@@ -1,0 +1,178 @@
+:root {
+  --bg: #EAE0C8;
+  --ink: #1E1B18;
+  --muted: #665E52;
+  --primary: #B84A27;
+  --accent: #B58225;
+  --surface: rgba(255, 250, 240, 0.62);
+  --hairline: rgba(30, 27, 24, 0.20);
+  --btn-fg: #FAF6EC;
+}
+
+body.dusk {
+  --bg: #0E1218;
+  --ink: #F4F2ED;
+  --muted: #8E95A2;
+  --primary: #D96B27;
+  --accent: #E5A93C;
+  --surface: rgba(244, 242, 237, 0.04);
+  --hairline: rgba(244, 242, 237, 0.14);
+  --btn-fg: #0E1218;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(var(--hairline) 1px, transparent 1px),
+    linear-gradient(to right, rgba(30,27,24,0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30,27,24,0.03) 1px, transparent 1px);
+  background-size: 24px 24px, 120px 120px, 120px 120px;
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+.shell { max-width: 1360px; margin: 0 auto; padding: 18px 22px; }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.brand {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.brand span { color: var(--primary); font-style: italic; }
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn.primary, .btn.active {
+  background: var(--primary);
+  color: var(--btn-fg);
+  border-color: var(--primary);
+}
+
+.controls-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.field input, .field select {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.80rem;
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.kpi-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.66rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.kpi-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 12px;
+  height: 540px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+#gl-canvas-wrap { flex: 1; position: relative; min-height: 0; }
+#svg-plan-wrap { flex: 1; padding: 10px; display: flex; align-items: center; justify-content: center; min-height: 0; }
+#svg-plan { width: 100%; height: 100%; }
+
+@media (max-width: 900px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .stage { grid-template-columns: 1fr; height: auto; }
+  #gl-canvas-wrap { height: 380px; }
+  #svg-plan-wrap { height: 340px; }
+}

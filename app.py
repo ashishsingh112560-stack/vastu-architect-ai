@@ -100,12 +100,16 @@ def main():
         initial_sidebar_state="expanded"
     )
 
-    # Inject Single-Source 5-Token Design System Theme
-    inject_custom_theme()
-
     # Initialize Session State
+    if "theme_mode" not in st.session_state:
+        st.session_state.theme_mode = "vellum"
+
     if "view_mode" not in st.session_state:
         st.session_state.view_mode = "landing"
+
+    theme_mode = st.session_state.theme_mode
+    # Inject Editorial Vellum / Evening Dusk Theme
+    inject_custom_theme(theme_mode)
 
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
@@ -164,10 +168,16 @@ def main():
     # =========================================================================
     # VIEW MODE 2: MAIN 3-WINDOW ARCHITECTURAL STUDIO
     # =========================================================================
-    # Studio Header with discrete "← Overview" pill
-    hdr_col, ov_col = st.columns([6.4, 1.0])
+    # Studio Header with Theme Toggle ("Evening Dusk" <-> "Vellum") and "← Overview" pill
+    hdr_col, th_col, ov_col = st.columns([5.6, 1.3, 1.0])
     with hdr_col:
-        render_brand_header()
+        render_brand_header(theme_mode=theme_mode)
+    with th_col:
+        st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+        toggle_lbl = "🌙 Evening Dusk" if theme_mode == "vellum" else "📜 Vellum Plate"
+        if st.button(toggle_lbl, key="studio_theme_toggle", use_container_width=True):
+            st.session_state.theme_mode = "dusk" if theme_mode == "vellum" else "vellum"
+            st.rerun()
     with ov_col:
         st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
         if st.button("← Overview", key="studio_back_overview", use_container_width=True):
@@ -175,14 +185,14 @@ def main():
             st.rerun()
 
     # Guided 3-Step Visual Journey Bar
-    render_journey_stepper(active_step=2)
+    render_journey_stepper(active_step=2, theme_mode=theme_mode)
 
     # Simple vs. Pro Mode Toggle Bar
     mode_c1, mode_c2 = st.columns([3.5, 1.5])
     with mode_c1:
         st.markdown(
-            "<div style='font-family: \"Plus Jakarta Sans\", sans-serif; font-size: 0.88rem; color: #8E95A2; padding-top: 6px;'>"
-            "Start with a <strong style='color:#F4F2ED;'>Quick-Start Home Card</strong> or adjust the sliders below — click any room on the map to step inside its 3D interior."
+            "<div style='font-family: \"Plus Jakarta Sans\", sans-serif; font-size: 0.88rem; color: var(--color-muted); padding-top: 6px;'>"
+            "Start with a <strong style='color:var(--color-ink);'>Quick-Start Home Card</strong> or adjust the sliders below — click any room on the plate to inspect it in 3D."
             "</div>",
             unsafe_allow_html=True
         )
@@ -240,7 +250,7 @@ def main():
     # BEGINNER MODE: Visual Quick-Start Home Cards
     if not is_pro_mode:
         st.markdown(
-            "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #E5A93C; text-transform: uppercase; letter-spacing: 0.08em; margin: 10px 0 8px 0;'>"
+            "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: var(--color-accent); text-transform: uppercase; letter-spacing: 0.08em; margin: 10px 0 8px 0;'>"
             "⚡ Quick-Start Home Templates (One-Click Generate)"
             "</div>",
             unsafe_allow_html=True
@@ -248,9 +258,9 @@ def main():
         qc1, qc2, qc3 = st.columns(3)
         with qc1:
             st.markdown(
-                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(244,242,237,0.08); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
-                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #F4F2ED; font-size: 0.95rem;'>🏡 Starter 2BHK • ₹25L</div>"
-                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>25×45 ft • 1 Floor • Modern Minimalist</div>"
+                "<div style='background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Playfair Display\", Georgia, serif; font-weight: 800; color: var(--color-ink); font-size: 0.98rem;'>🏡 Starter 2BHK • ₹25L</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: var(--color-muted); margin-top: 3px;'>25×45 ft • 1 Floor • Modern Minimalist</div>"
                 "</div>",
                 unsafe_allow_html=True
             )
@@ -271,9 +281,9 @@ def main():
 
         with qc2:
             st.markdown(
-                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(229,169,60,0.28); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
-                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #E5A93C; font-size: 0.95rem;'>🏛️ Vastu 3BHK Duplex • ₹55L</div>"
-                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>30×50 ft • 2 Floors • Neo-Vedic Teak & Brass</div>"
+                "<div style='background: var(--surface-card); border: 1px solid var(--color-accent); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Playfair Display\", Georgia, serif; font-weight: 800; color: var(--color-accent); font-size: 0.98rem;'>🏛️ Vastu 3BHK Duplex • ₹55L</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: var(--color-muted); margin-top: 3px;'>30×50 ft • 2 Floors • Neo-Vedic Teak &amp; Brass</div>"
                 "</div>",
                 unsafe_allow_html=True
             )
@@ -294,9 +304,9 @@ def main():
 
         with qc3:
             st.markdown(
-                "<div style='background: rgba(244,242,237,0.035); border: 1px solid rgba(217,107,39,0.35); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;'>"
-                "<div style='font-family: \"Syne\", sans-serif; font-weight: 800; color: #D96B27; font-size: 0.95rem;'>💎 Luxury 4BHK Villa • ₹1.1Cr</div>"
-                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: #8E95A2; margin-top: 3px;'>40×60 ft • G+2 • Pool & Home Cinema</div>"
+                "<div style='background: var(--surface-card); border: 1px solid var(--color-primary); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;'>"
+                "<div style='font-family: \"Playfair Display\", Georgia, serif; font-weight: 800; color: var(--color-primary); font-size: 0.98rem;'>💎 Luxury 4BHK Villa • ₹1.1Cr</div>"
+                "<div style='font-family: \"JetBrains Mono\", monospace; font-size: 0.72rem; color: var(--color-muted); margin-top: 3px;'>40×60 ft • G+2 • Pool &amp; Home Cinema</div>"
                 "</div>",
                 unsafe_allow_html=True
             )
@@ -352,13 +362,13 @@ def main():
     params = st.session_state.plot_params
 
     st.markdown("""
-    <div style="background: rgba(244, 242, 237, 0.035); border: 1px solid rgba(244, 242, 237, 0.08); border-radius: 12px; padding: 14px 18px 8px 18px; backdrop-filter: blur(14px); margin: 14px 0 12px 0;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(244, 242, 237, 0.08); padding-bottom: 6px; margin-bottom: 10px;">
+    <div style="background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 14px 18px 8px 18px; margin: 14px 0 12px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-hairline); padding-bottom: 6px; margin-bottom: 10px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 1.15rem;">📋</span>
-                <span style="font-family: 'Syne', sans-serif; font-size: 1.02rem; font-weight: 800; color: #F4F2ED; letter-spacing: -0.02em;">1. CHOOSE PLOT, ROOMS & BUDGET</span>
+                <span style="font-family: 'Playfair Display', Georgia, serif; font-size: 1.05rem; font-weight: 800; color: var(--color-ink); letter-spacing: -0.01em;">1. CHOOSE PLOT, ROOMS &amp; BUDGET</span>
             </div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #E5A93C;">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--color-accent);">
                 Plain-English Controls • Auto-Calibrated Amenities
             </div>
         </div>
@@ -641,11 +651,12 @@ def main():
         cost_str=cost_str,
         tier=floorplan.plot.budget_tier,
         n_floors=n_floors,
-        target_budget_str=target_budget_str
+        target_budget_str=target_budget_str,
+        theme_mode=theme_mode
     )
 
-    # THREE-WINDOW SYNCHRONIZED SPATIAL STAGE (height: 660px)
-    st.markdown("#### 🌐 2. Explore 2D & 3D Rooms — Three-Window Synchronized Spatial Stage")
+    # TECHNICAL-PLATE 3D & STACKED ORTHOGRAPHIC VIEWS STAGE
+    st.markdown("#### 🌐 2. Explore 3D Model & Orthographic Plates")
     glb_candidate = os.path.join(os.getcwd(), f"{floorplan.id}_house_interior_3d.glb")
     if not os.path.exists(glb_candidate):
         glb_candidate = os.path.join(os.getcwd(), "house_interior_3d.glb")
@@ -655,7 +666,8 @@ def main():
         interior_plan=interior_plan,
         vastu_report=floorplan.vastu_audit,
         glb_path=glb_candidate if os.path.exists(glb_candidate) else None,
-        height=660
+        height=700,
+        theme_mode=theme_mode
     )
 
     # PILL-TABBED DETAILED WORKSPACE
@@ -720,7 +732,7 @@ def main():
 
         # Interactive SVG Vastu Purusha Mandala Compass
         st.markdown("### 🧭 Interactive Vastu Purusha Mandala Compass")
-        mandala_svg = render_interactive_vastu_mandala_svg(floorplan)
+        mandala_svg = render_interactive_vastu_mandala_svg(floorplan, theme_mode=theme_mode)
         st.markdown(mandala_svg, unsafe_allow_html=True)
 
         with st.expander("📖 Vedic 8-Direction Zone Reference Guide"):
@@ -969,7 +981,7 @@ def main():
         st.subheader("Professional Architectural Project Exports")
         st.caption("One-click downloads for construction blueprints, CAD drafting layers, engineering PDF reports, and 3D scenes.")
 
-        d_col1, d_col2, d_col3, d_col4 = st.columns(4)
+        d_col1, d_col2, d_col3, d_col4, d_col5 = st.columns(5)
 
         # DXF
         dxf_path = os.path.join(os.getcwd(), f"{floorplan.id}_cad.dxf")
@@ -1032,6 +1044,33 @@ def main():
                     )
             else:
                 st.button("🧊 .blend Project (Generate in Tab 5)", disabled=True, use_container_width=True)
+
+        # Standalone Static Web Build (.zip)
+        with d_col5:
+            import io
+            import zipfile
+            static_dir = os.path.join(os.getcwd(), "static_web_app")
+            static_zip_path = os.path.join(os.getcwd(), "output", "vastu-architect-tiiny.zip")
+            zip_bytes = None
+            if os.path.exists(static_zip_path):
+                with open(static_zip_path, "rb") as zf:
+                    zip_bytes = zf.read()
+            elif os.path.isdir(static_dir):
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for fn in ("index.html", "styles.css", "engine.js"):
+                        fp = os.path.join(static_dir, fn)
+                        if os.path.exists(fp):
+                            zf.write(fp, fn)
+                zip_bytes = buf.getvalue()
+            if zip_bytes:
+                st.download_button(
+                    "🌐 Static Web App (.zip)",
+                    zip_bytes,
+                    file_name="vastu-architect-tiiny.zip",
+                    mime="application/zip",
+                    use_container_width=True
+                )
 
 
 if __name__ == "__main__":
