@@ -78,67 +78,10 @@ def get_palette(theme_mode: str = "vellum") -> Dict[str, str]:
 
 
 def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
-    # Call landing chrome injection when needed
-    if view_mode == "landing":
-        # Hide Streamlit UI chrome and force full‑bleed layout
-        landing_css = f"""
-        <style>
-        [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer {{
-            display: none !important;
-            height: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }}
-    /* Alert box styling */
-    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
-        background: #F6F1E3 !important;
-        color: #1E1B18 !important;
-        border: 1px solid rgba(30, 27, 24, 0.22) !important;
-        border-left: 4px solid #B84A27 !important;
-    }}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
-        color: #1E1B18 !important;
-    }}
-        [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"], .main .block-container, [data-testid="stElementContainer"], [data-testid="stCustomComponentV1"] {{
-            max-width: 100vw !important;
-            width: 100vw !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            border: none !important;
-            overflow-x: hidden !important;
-        }}
-    /* Alert box styling */
-    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
-        background: #F6F1E3 !important;
-        color: #1E1B18 !important;
-        border: 1px solid rgba(30, 27, 24, 0.22) !important;
-        border-left: 4px solid #B84A27 !important;
-    }}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
-        color: #1E1B18 !important;
-    }}
-        iframe[title="streamlit_components_v1.html_v1"], [data-testid="stCustomComponentV1"] {{
-            width: 100vw !important;
-            max-width: 100vw !important;
-            border: none !important;
-            display: block !important;
-            margin: 0 !important;
-        }}
-    /* Alert box styling */
-    [data-testid="stAlert"], [data-baseweb="notification"], .stAlert {{
-        background: #F6F1E3 !important;
-        color: #1E1B18 !important;
-        border: 1px solid rgba(30, 27, 24, 0.22) !important;
-        border-left: 4px solid #B84A27 !important;
-    }}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {{
-        color: #1E1B18 !important;
-    }}
-        </style>
-        """
-        st.markdown(landing_css, unsafe_allow_html=True)
-
     """Injects Playfair Display, Plus Jakarta Sans, JetBrains Mono, and technical-plate theme rules."""
+    if view_mode == "landing":
+        inject_landing_chrome("landing")
+
     p = get_palette(theme_mode)
     custom_css = f"""
     <style>
@@ -837,23 +780,43 @@ def render_interactive_vastu_mandala_svg(floorplan, theme_mode: str = "vellum") 
     return "\n".join(line.strip() for line in svg.splitlines() if line.strip())
 
 
-def inject_landing_chrome():
+def inject_landing_chrome(view_mode: str = "landing"):
     """Applies full-bleed edge-to-edge layout rules when view_mode == 'landing'."""
+    if view_mode != "landing":
+        return
     st.markdown("""
     <style>
-    section[data-testid="stSidebar"], [data-testid="collapsedControl"] {
+    section[data-testid="stSidebar"], [data-testid="collapsedControl"],
+    [data-testid="stHeader"], [data-testid="stToolbar"],
+    [data-testid="stDecoration"], footer, [data-testid="stStatusWidget"] {
         display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
-    .main .block-container, [data-testid="stAppViewBlockContainer"] {
-        padding-top: 0rem !important;
-        padding-bottom: 0.75rem !important;
-        padding-left: 0rem !important;
-        padding-right: 0rem !important;
-        max-width: 100% !important;
-    }
-    iframe[title="streamlit_components_v1.html"], iframe {
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"], [data-testid="stAppViewBlockContainer"],
+    .main .block-container, [data-testid="stVerticalBlock"],
+    [data-testid="stElementContainer"], [data-testid="stCustomComponentV1"] {
+        background: #EAE0C8 !important;
+        max-width: 100vw !important;
+        width: 100vw !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
         border: none !important;
+        overflow-x: hidden !important;
+    }
+    iframe, iframe[title="streamlit_components_v1.html"],
+    iframe[title="streamlit_components_v1.html_v1"],
+    [data-testid="stCustomComponentV1"] iframe {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        min-height: 100vh !important;
         display: block !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
     .st-key-bridge_starter, .st-key-bridge_duplex, .st-key-bridge_luxury {
         position: fixed !important;

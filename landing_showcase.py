@@ -46,8 +46,10 @@ def render_landing_showcase(height: int = 860):
         }
 
         html, body {
-            width: 100%;
-            height: 100%;
+            width: 100vw;
+            min-height: 100vh;
+            margin: 0;
+            background: #EAE0C8;
             background-color: var(--obsidian);
             color: var(--vellum);
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -731,7 +733,7 @@ def render_landing_showcase(height: int = 860):
                         Generate zero-overlap residential blueprints, audit Vedic energy quadrants, and step inside every room with a synchronized 3-window 2D CAD, floor-isolated 3D, and furnished interior studio.
                     </p>
                     <div class="hero-ctas">
-                        <button class="btn-primary" id="hero-enter-btn">Enter Architectural Studio →</button>
+                        <a href="?view=studio" target="_top" class="btn-primary" id="hero-enter-btn" onclick="window.top.location.search='?view=studio'; return false;" style="text-decoration:none;display:inline-flex;align-items:center;">Enter Architectural Studio →</a>
                         <button class="btn-outline" id="hero-explore-btn">Explore System ↓</button>
                     </div>
                 </div>
@@ -857,7 +859,7 @@ def render_landing_showcase(height: int = 860):
                     </div>
 
                     <div class="portal-launch-row">
-                        <button class="btn-launch-xl" id="portal-launch-btn">Launch Main Working Area →</button>
+                        <a href="?view=studio" target="_top" class="btn-launch-xl" id="portal-launch-btn" onclick="window.top.location.search='?view=studio'; return false;" style="text-decoration:none;display:inline-flex;align-items:center;">Launch Main Working Area →</a>
                     </div>
                 </div>
             </section>
@@ -1027,40 +1029,30 @@ def render_landing_showcase(height: int = 860):
         // 4. STREAMLIT STUDIO HANDOFF BRIDGE
         // =========================================================
         function launchStudio(presetKey) {
-            const labelMap = {
-                '': 'Launch Main Working Area',
-                'starter': 'Bridge Starter 2BHK',
-                'duplex': 'Bridge Vastu 3BHK Duplex',
-                'luxury': 'Bridge Luxury 4BHK Villa'
-            };
-            const targetText = labelMap[presetKey || ''] || 'Launch Main Working Area';
-
+            const qs = presetKey ? `?view=studio&preset=${presetKey}` : `?view=studio`;
             try {
-                const parentBtns = Array.from(window.parent.document.querySelectorAll('button'));
-                const match = parentBtns.find(b => (b.innerText || '').includes(targetText));
-                if (match) {
-                    match.click();
-                    return;
-                }
+                window.top.location.search = qs;
             } catch (err) {
-                // Fallback below if cross-origin
-            }
-
-            try {
-                const base = window.parent.location.pathname || '/';
-                const qs = presetKey ? `?view=studio&preset=${presetKey}` : `?view=studio`;
-                window.parent.location.href = base + qs;
-            } catch (err2) {
-                window.top.location.href = presetKey ? `?view=studio&preset=${presetKey}` : `?view=studio`;
+                try {
+                    window.parent.location.search = qs;
+                } catch (err2) {
+                    window.location.href = qs;
+                }
             }
         }
 
-        document.getElementById('hero-enter-btn').addEventListener('click', () => launchStudio(''));
+        document.getElementById('hero-enter-btn').addEventListener('click', (e) => {
+            e.preventDefault();
+            launchStudio('');
+        });
         document.getElementById('hero-explore-btn').addEventListener('click', () => {
             const target = document.getElementById('pipeline-anchor');
             if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
-        document.getElementById('portal-launch-btn').addEventListener('click', () => launchStudio(''));
+        document.getElementById('portal-launch-btn').addEventListener('click', (e) => {
+            e.preventDefault();
+            launchStudio('');
+        });
         document.querySelectorAll('.preset-card').forEach(card => {
             card.addEventListener('click', () => {
                 launchStudio(card.getAttribute('data-preset'));

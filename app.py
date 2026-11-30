@@ -109,10 +109,6 @@ def main():
     if "view_mode" not in st.session_state:
         st.session_state.view_mode = "landing"
 
-    theme_mode = st.session_state.theme_mode
-    # Inject Editorial Vellum / Evening Dusk Theme
-    inject_custom_theme(theme_mode, view_mode=st.session_state.get("view_mode", "landing"))
-
     if "plot_params" not in st.session_state:
         st.session_state.plot_params = {
             "width": 30.0,
@@ -131,40 +127,23 @@ def main():
             "style": DEFAULT_STYLE
         }
 
-    # Handle Query-Param Handoff (?view=studio&preset=...)
+    # Handle Query-Param Handoff (?view=studio&preset=...) BEFORE theme injection
     if st.query_params.get("view") == "studio":
         preset_q = st.query_params.get("preset")
         _apply_preset_and_enter_studio(preset_q)
+        st.session_state["view_mode"] = "studio"
         st.query_params.clear()
+
+    theme_mode = st.session_state.theme_mode
+    # Inject Editorial Vellum / Evening Dusk Theme
+    inject_custom_theme(theme_mode, view_mode=st.session_state.get("view_mode", "landing"))
 
     # =========================================================================
     # VIEW MODE 1: OPENING INTRO & SCROLL-CHOREOGRAPHED LANDING SHOWCASE
     # =========================================================================
     if st.session_state.view_mode == "landing":
-        inject_landing_chrome()
+        inject_landing_chrome("landing")
         render_landing_showcase(height=800)
-
-        # Native Streamlit Launch Bar & Quick-Launch Bridge Buttons
-        l_col1, l_col2, l_col3 = st.columns([1.5, 2.0, 1.5])
-        with l_col2:
-            if st.button("Launch Main Working Area →", type="primary", use_container_width=True, key="landing_native_launch"):
-                _apply_preset_and_enter_studio(None)
-                st.rerun()
-
-        # Subtle accessible bridge buttons wired to iframe Quick-Launch Residence Cards
-        b_c1, b_c2, b_c3 = st.columns(3)
-        with b_c1:
-            if st.button("Bridge Starter 2BHK", key="bridge_starter", use_container_width=True):
-                _apply_preset_and_enter_studio("starter")
-                st.rerun()
-        with b_c2:
-            if st.button("Bridge Vastu 3BHK Duplex", key="bridge_duplex", use_container_width=True):
-                _apply_preset_and_enter_studio("duplex")
-                st.rerun()
-        with b_c3:
-            if st.button("Bridge Luxury 4BHK Villa", key="bridge_luxury", use_container_width=True):
-                _apply_preset_and_enter_studio("luxury")
-                st.rerun()
         return
 
     # =========================================================================
@@ -183,7 +162,8 @@ def main():
     with ov_col:
         st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
         if st.button("← Overview", key="studio_back_overview", use_container_width=True):
-            st.session_state.view_mode = "landing"
+            st.query_params.clear()
+            st.session_state["view_mode"] = "landing"
             st.rerun()
 
     # Guided 3-Step Visual Journey Bar
