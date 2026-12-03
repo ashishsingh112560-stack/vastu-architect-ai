@@ -83,6 +83,7 @@ def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
         inject_landing_chrome("landing")
 
     p = get_palette(theme_mode)
+    alert_bg = "#161C26" if p.get("mode") == "dusk" else "#F6F1E3"
     custom_css = f"""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
@@ -141,8 +142,8 @@ def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
     }}
     /* Alert box styling (outer + inner Streamlit alert containers, Vellum + Evening Dusk) */
     [data-testid="stAlert"], [data-testid="stAlertContainer"], [data-testid="stAlert"] > div, [data-baseweb="notification"], [role="alert"], .stAlert {{
-        background: {p['card']} !important;
-        background-color: {p['card']} !important;
+        background: {alert_bg} !important;
+        background-color: {alert_bg} !important;
         color: {p['ink']} !important;
         border: 1px solid {p['hairline']} !important;
         border-left: 4px solid {p['primary']} !important;
@@ -504,6 +505,7 @@ def inject_custom_theme(theme_mode: str = "vellum", view_mode: str = "studio"):
 def render_brand_header(theme_mode: str = "vellum"):
     """Renders the top architectural technical-plate header."""
     p = get_palette(theme_mode)
+    alert_bg = "#161C26" if p.get("mode") == "dusk" else "#F6F1E3"
     html = f"""
     <div style="display: flex; justify-content: space-between; align-items: flex-end; padding: 14px 0 12px 0; border-bottom: 1px solid {p['hairline']}; margin-bottom: 16px;">
         <div>
@@ -532,6 +534,7 @@ def render_brand_header(theme_mode: str = "vellum"):
 def render_journey_stepper(active_step: int = 2, theme_mode: str = "vellum"):
     """Renders a 3-Step Visual Journey Bar matching the active technical-plate palette."""
     p = get_palette(theme_mode)
+    alert_bg = "#161C26" if p.get("mode") == "dusk" else "#F6F1E3"
     steps = [
         (1, "Choose Plot & Budget", "Pick home size, plot dimensions & ₹ target"),
         (2, "Explore 3D & Technical Plates", "Inspect rendered/wireframe/exploded & elevations"),
@@ -583,6 +586,7 @@ def render_hud_bento(
 ):
     """Renders 4 Technical-Plate KPI Bento Cards with tabular-nums JetBrains Mono metrics."""
     p = get_palette(theme_mode)
+    alert_bg = "#161C26" if p.get("mode") == "dusk" else "#F6F1E3"
     vastu_label = "Optimal Harmony" if vastu_score >= 85 else ("Acceptable" if vastu_score >= 70 else "Vedic Conflict")
     vastu_color = p["accent"] if vastu_score >= 85 else (p["primary"] if vastu_score >= 70 else p["muted"])
     budget_sub = f"""<div class="bento-meta" style="color: {p['accent']}; margin-bottom: 4px;">Target: {target_budget_str}</div>""" if target_budget_str else ""
@@ -723,6 +727,7 @@ def render_command_bar_container():
 def render_interactive_vastu_mandala_svg(floorplan, theme_mode: str = "vellum") -> str:
     """Generates a technical-plate Vastu Purusha Mandala SVG compass widget."""
     p = get_palette(theme_mode)
+    alert_bg = "#161C26" if p.get("mode") == "dusk" else "#F6F1E3"
     svg = textwrap.dedent(f"""
 <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; background:{p['surface']}; border:1px solid {p['hairline']}; border-radius:8px;">
     <div style="font-family:'Playfair Display', serif; font-size:0.95rem; font-weight:800; color:{p['ink']}; letter-spacing:0.02em; margin-bottom:6px;">

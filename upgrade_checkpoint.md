@@ -8,7 +8,7 @@ Execution tracker for **Path A** (Streamlit Cloud Studio Upgrades) and **Path B*
 | **A2** | Gemini 4 Hydrogen Key Setup, Hard Land + Budget Amenity Locks & Uploaded Map One-Click Build | `VERIFIED` | 38 passed in `pytest -v` + live `ai_assistant.py` smoke test (`ai_assistant.py`, `map_analyzer.py`, `building_rules.py`, `app.py`) | Phase A2 |
 | **A3** | Pure-Python Cloud GLB Export, Readable Vellum Alerts & 3D Architectural Realism | `VERIFIED` | 2/2 GLB & Blender tests passed (`requirements.txt`, `ui_theme.py`, `blender_generator.py`, `viewer_3d.py`) | Phase A3 |
 | **A4** | Desktop-First Full-Screen Shape-Forming Intro Curtain & Cinematic Scroll Showcase | `VERIFIED` | 4/4 floorplan + 5/5 interior designer tests passed (`landing_showcase.py`, `ui_theme.py`, `app.py`) | Phase A4 |
-| **A5** | Streamlit Playwright E2E QA & Live Push to `origin main` | `PENDING` | — | — |
+| **A5** | Streamlit Playwright E2E QA & Live Push to `origin main` | `VERIFIED` | `tests/test_e2e_browser.py` PASSED (1/1 in 22.34s) + `ui_theme.py` `KeyError` fixed; pushed to `origin main` | Phase A5 |
 | **B1** | FastAPI Engineering Engine API (`api/`) | `PENDING` | — | — |
 | **B2** | Next.js + TypeScript + Tailwind + Three.js Flagship Frontend Scaffold (`web_app/`) | `PENDING` | — | — |
 | **B3** | Native Full-Viewport Cinematic Landing (`/`) & 3-Window 3D Architectural Studio (`/studio`) | `PENDING` | — | — |
