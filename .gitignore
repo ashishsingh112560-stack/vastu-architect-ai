@@ -39,3 +39,8 @@ temp_*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Next.js Frontend
+web_app/node_modules/
+web_app/.next/
+web_app/out/

@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="vellum"] {
+  --bg: #EAE0C8;
+  --surface: #F6F1E3;
+  --surface-elevated: #FAF7EE;
+  --ink: #1E1B18;
+  --muted: #665E52;
+  --primary: #B84A27;
+  --accent: #B58225;
+  --hairline: rgba(30, 27, 24, 0.16);
+  --grid-dot: rgba(30, 27, 24, 0.08);
+  --grid-line: rgba(30, 27, 24, 0.04);
+}
+
+[data-theme="dusk"] {
+  --bg: #0E1218;
+  --surface: #161C26;
+  --surface-elevated: #1D2533;
+  --ink: #F4F2ED;
+  --muted: #8E95A2;
+  --primary: #D96B27;
+  --accent: #E5A93C;
+  --hairline: rgba(244, 242, 237, 0.14);
+  --grid-dot: rgba(244, 242, 237, 0.06);
+  --grid-line: rgba(244, 242, 237, 0.03);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), "Plus Jakarta Sans", system-ui, sans-serif;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+.vellum-grid-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 24px 24px, 120px 120px, 120px 120px;
+}
+
+.font-display {
+  font-family: var(--font-display), "Playfair Display", Georgia, serif;
+}
+
+.font-syne {
+  font-family: var(--font-syne), "Syne", sans-serif;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}

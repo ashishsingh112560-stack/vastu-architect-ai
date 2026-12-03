@@ -10,6 +10,6 @@ Execution tracker for **Path A** (Streamlit Cloud Studio Upgrades) and **Path B*
 | **A4** | Desktop-First Full-Screen Shape-Forming Intro Curtain & Cinematic Scroll Showcase | `VERIFIED` | 4/4 floorplan + 5/5 interior designer tests passed (`landing_showcase.py`, `ui_theme.py`, `app.py`) | Phase A4 |
 | **A5** | Streamlit Playwright E2E QA & Live Push to `origin main` | `VERIFIED` | `tests/test_e2e_browser.py` PASSED (1/1 in 22.34s) + `ui_theme.py` `KeyError` fixed; pushed to `origin main` | Phase A5 |
 | **B1** | FastAPI Engineering Engine API (`api/`) | `VERIFIED` | 6/6 API tests passed in `tests/test_api.py` (`api/__init__.py`, `api/server.py`, `requirements.txt`, `tests/test_api.py`) | Phase B1 |
-| **B2** | Next.js + TypeScript + Tailwind + Three.js Flagship Frontend Scaffold (`web_app/`) | `PENDING` | — | — |
+| **B2** | Next.js + TypeScript + Tailwind + Three.js Flagship Frontend Scaffold (`web_app/`) | `VERIFIED` | `npm run build` exited 0 (`web_app/` scaffolded with Three.js, Framer Motion, Vellum/Dusk tokens, `api.ts`, `fallbackEngine.ts`) | Phase B2 |
 | **B3** | Native Full-Viewport Cinematic Landing (`/`) & 3-Window 3D Architectural Studio (`/studio`) | `PENDING` | — | — |
 | **B4** | Full-Stack Verification, One-Click Windows Launchers & Final Git Push | `PENDING` | — | — |
