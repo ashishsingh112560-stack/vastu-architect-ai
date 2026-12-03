@@ -59,6 +59,78 @@ def render_landing_showcase(height: int = 2250):
             scroll-behavior: smooth;
         }
 
+        /* PRECISION BRASS CAD CROSSHAIR & SPOTLIGHT */
+        #cad-crosshair {
+            position: fixed;
+            width: 30px;
+            height: 30px;
+            border: 1.5px solid rgba(181, 130, 37, 0.72);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9990;
+            transform: translate(-50%, -50%);
+            transition: transform 0.08s ease-out;
+            display: none;
+        }
+        #cad-crosshair::before, #cad-crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(184, 74, 39, 0.55);
+        }
+        #cad-crosshair::before { left: 50%; top: -5px; width: 1px; height: 40px; }
+        #cad-crosshair::after  { top: 50%; left: -5px; height: 1px; width: 40px; }
+        @media (pointer: fine) {
+            #cad-crosshair { display: block; }
+        }
+        #hero-spotlight {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: radial-gradient(520px circle at 50% 40%, rgba(181, 130, 37, 0.14), transparent 70%);
+        }
+        .specialist-carousel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin: 22px 0 30px 0;
+            perspective: 1000px;
+        }
+        @media (max-width: 900px) {
+            .specialist-carousel { grid-template-columns: repeat(2, 1fr); }
+        }
+        .spec-card {
+            background: #F6F1E3;
+            border: 1px solid rgba(30, 27, 24, 0.18);
+            border-radius: 12px;
+            padding: 18px;
+            opacity: 1;
+            transition: transform 0.35s var(--ease-spring), border-color 0.25s ease, box-shadow 0.25s ease;
+            transform: rotateY(0deg);
+        }
+        .spec-card.active-focus, .spec-card:hover {
+            border-color: #B84A27;
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 12px 28px rgba(30, 27, 24, 0.12);
+        }
+        #atelier-audio-btn {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 60;
+            background: #F6F1E3;
+            color: #1E1B18;
+            border: 1px solid rgba(30, 27, 24, 0.25);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(30, 27, 24, 0.12);
+        }
+        #atelier-audio-btn:hover { border-color: #B84A27; color: #B84A27; }
+
         /* =========================================================
            PHASE 1: ARCHITECTURAL CURTAIN PRELOADER (100vh)
            ========================================================= */
@@ -730,6 +802,9 @@ def render_landing_showcase(height: int = 2250):
     <!-- FIXED 3D WEBGL PAVILION BACKGROUND -->
     <canvas id="hero-webgl"></canvas>
     <div class="canvas-vignette"></div>
+    <div id="hero-spotlight"></div>
+    <div id="cad-crosshair"></div>
+    <button id="atelier-audio-btn" type="button" title="Toggle Ambient Atelier Sound">🔇 Sound Off</button>
 
     <!-- PHASE 2 & 3: SCROLL-CHOREOGRAPHED MAIN SHOWCASE -->
     <main>
@@ -844,6 +919,35 @@ def render_landing_showcase(height: int = 2250):
 
             <!-- PHASE 3: LAUNCH MAIN WORKING AREA PORTAL -->
             <section class="portal-section" id="specialist-team-section">
+                <div style="margin-bottom: 28px;">
+                    <div class="section-kicker">4-SPECIALIST MASTER TEAM</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                        <h2 class="section-title" style="margin-bottom:0;">Autonomous Multi-Disciplinary Sign-Off</h2>
+                        <button type="button" id="cycle-spec-btn" class="btn-outline" style="padding:7px 14px;font-size:0.76rem;">Cycle 3D Focus →</button>
+                    </div>
+                    <div class="specialist-carousel" id="specialist-carousel">
+                        <div class="spec-card active-focus">
+                            <div style="font-size:1.3rem;">🏛️</div>
+                            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#1E1B18;margin:6px 0 4px 0;">Chief Architect</div>
+                            <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Enforces 3.5–4.5 ft walking corridors, natural cross-ventilation &amp; habitable aspect ratios.</div>
+                        </div>
+                        <div class="spec-card">
+                            <div style="font-size:1.3rem;">🏗️</div>
+                            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#1E1B18;margin:6px 0 4px 0;">Structural Engineer</div>
+                            <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Validates ≥7.5'×11' stacked staircase cores, wet-shaft alignment &amp; ≤16 ft RCC spans.</div>
+                        </div>
+                        <div class="spec-card">
+                            <div style="font-size:1.3rem;">🧱</div>
+                            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#1E1B18;margin:6px 0 4px 0;">Master Builder</div>
+                            <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Verifies 9″ outer / 4.5″ inner brick walls, door swing clearances &amp; ₹ Lakh BOQ fit.</div>
+                        </div>
+                        <div class="spec-card">
+                            <div style="font-size:1.3rem;">🛋️</div>
+                            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#1E1B18;margin:6px 0 4px 0;">Interior Designer</div>
+                            <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Audits full-scale furniture clearances: ≥9.5' bedrooms, ≥12' living &amp; ≥5'×7' baths.</div>
+                        </div>
+                    </div>
+                </div>
                 <div class="portal-box">
                     <div class="portal-header">
                         <div>
@@ -1105,6 +1209,67 @@ def render_landing_showcase(height: int = 2250):
                 launchStudio(card.getAttribute('data-preset'));
             });
         });
+
+        // Precision CAD Crosshair + Golden-Hour Spotlight
+        const crosshair = document.getElementById('cad-crosshair');
+        const spotlight = document.getElementById('hero-spotlight');
+        window.addEventListener('mousemove', (e) => {
+            if (crosshair) {
+                crosshair.style.left = e.clientX + 'px';
+                crosshair.style.top = e.clientY + 'px';
+            }
+            if (spotlight) {
+                spotlight.style.background = `radial-gradient(520px circle at ${e.clientX}px ${e.clientY}px, rgba(181, 130, 37, 0.16), transparent 70%)`;
+            }
+        });
+
+        // 4-Specialist Perspective Carousel Cycle
+        let specIdx = 0;
+        const specCards = Array.from(document.querySelectorAll('#specialist-carousel .spec-card'));
+        const cycleBtn = document.getElementById('cycle-spec-btn');
+        if (cycleBtn && specCards.length) {
+            cycleBtn.addEventListener('click', () => {
+                specCards[specIdx].classList.remove('active-focus');
+                specIdx = (specIdx + 1) % specCards.length;
+                specCards[specIdx].classList.add('active-focus');
+            });
+        }
+
+        // Web Audio API Ambient Atelier Pad (muted until clicked)
+        let audioCtx = null;
+        let audioGain = null;
+        let audioPlaying = false;
+        const audioBtn = document.getElementById('atelier-audio-btn');
+        if (audioBtn) {
+            audioBtn.addEventListener('click', () => {
+                if (!audioPlaying) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!audioCtx) {
+                        audioCtx = new Ctx();
+                        audioGain = audioCtx.createGain();
+                        audioGain.gain.value = 0.035;
+                        audioGain.connect(audioCtx.destination);
+                        [196.0, 293.66, 392.0].forEach(freq => {
+                            const osc = audioCtx.createOscillator();
+                            osc.type = 'sine';
+                            osc.frequency.value = freq;
+                            osc.connect(audioGain);
+                            osc.start();
+                        });
+                    } else if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    audioGain.gain.value = 0.035;
+                    audioPlaying = true;
+                    audioBtn.textContent = '🔊 Atelier Sound';
+                } else {
+                    if (audioGain) audioGain.gain.value = 0.0;
+                    audioPlaying = false;
+                    audioBtn.textContent = '🔇 Sound Off';
+                }
+            });
+        }
     </script>
 </body>
 </html>
