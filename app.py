@@ -144,7 +144,12 @@ def main():
     # =========================================================================
     if st.session_state.view_mode == "landing":
         inject_landing_chrome("landing")
-        render_landing_showcase(height=2250)
+        launch_payload = render_landing_showcase()
+        if isinstance(launch_payload, dict) and launch_payload.get("view") == "studio":
+            preset_val = launch_payload.get("preset") or None
+            _apply_preset_and_enter_studio(preset_val)
+            st.session_state["view_mode"] = "studio"
+            st.rerun()
         return
 
     # =========================================================================

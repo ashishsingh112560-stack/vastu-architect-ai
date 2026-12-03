@@ -80,29 +80,46 @@ def test_streamlit_landing_and_studio_e2e():
                 else None,
             )
 
-            # 1. Landing Page
+            # 1. Landing Page (Components v2 mounts directly in page DOM)
             page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_selector("iframe", state="attached", timeout=30000)
-            time.sleep(3.0)  # Allow intro curtain lift & ResizeObserver sync
+            page.wait_for_selector("#hero-enter-btn", state="attached", timeout=30000)
+            time.sleep(3.0)  # Allow intro curtain lift
 
-            landing_frame = None
-            for fr in page.frames:
-                if fr != page.main_frame:
-                    try:
-                        if fr.locator("#hero-enter-btn").count() > 0:
-                            landing_frame = fr
-                            break
-                    except Exception:
-                        pass
+            hero_h1 = page.locator("h1.hero-headline").first
+            stage_card = page.locator(".stage-card").first
+            enter_btn = page.locator("#hero-enter-btn").first
 
-            assert landing_frame is not None, "Landing showcase iframe not found"
-            scroll_h = landing_frame.evaluate("document.documentElement.scrollHeight")
-            assert scroll_h > 1500, f"Expected landing scrollHeight > 1500, got {scroll_h}"
+            assert hero_h1.is_visible(), "Hero H1 headline should be visible after curtain lifts"
+            assert stage_card.is_visible(), "Feature stage cards should be visible"
+            assert enter_btn.is_visible(), "Enter Architectural Studio button should be visible"
 
-            # 2. Navigate to Studio via ?view=studio
-            page.goto(f"{BASE_URL}/?view=studio", wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_selector("text=Chief Architect", timeout=25000)
-            time.sleep(2.0)
+            btn_box = enter_btn.bounding_box()
+            assert btn_box and btn_box["width"] > 80 and btn_box["height"] > 20, f"Invalid button box: {btn_box}"
+
+            # Confirm button is NOT obscured by <canvas>
+            top_el_id = page.evaluate(
+                """({x, y}) => {
+                    const el = document.elementFromPoint(x, y);
+                    return el ? (el.id || el.tagName) : '';
+                }""",
+                {"x": btn_box["x"] + btn_box["width"] / 2, "y": btn_box["y"] + btn_box["height"] / 2},
+            )
+            assert top_el_id.lower() != "canvas" and top_el_id != "hero-webgl", (
+                f"Enter button obscured by canvas: {top_el_id}"
+            )
+
+            scroll_h = page.evaluate(
+                "(() => { const r = document.querySelector('.vastu-landing-root'); return r ? r.scrollHeight : document.documentElement.scrollHeight; })()"
+            )
+            assert scroll_h > 1000, f"Expected landing scrollHeight > 1000, got {scroll_h}"
+
+            # 2. Click Enter Architectural Studio (Components v2 trigger, no window.top.location)
+            enter_btn.click()
+            page.wait_for_function(
+                "() => document.body.innerText.includes('Explore 3D Model') && (document.body.innerText.match(/PASS/g) || []).length >= 4",
+                timeout=30000,
+            )
+            time.sleep(1.0)
 
             body_text = page.inner_text("body")
             assert "roomtype." not in body_text.lower(), "Raw roomtype. enum leaked into UI"

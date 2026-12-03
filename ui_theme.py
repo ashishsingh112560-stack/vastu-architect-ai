@@ -807,7 +807,8 @@ def inject_landing_chrome(view_mode: str = "landing"):
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
     [data-testid="stMainBlockContainer"], [data-testid="stAppViewBlockContainer"],
     .main .block-container, [data-testid="stVerticalBlock"],
-    [data-testid="stElementContainer"], [data-testid="stCustomComponentV1"] {
+    [data-testid="stElementContainer"], [data-testid="stCustomComponentV1"],
+    [data-testid="stCustomComponentV2"], [data-testid="stBidiComponent"] {
         background: #EAE0C8 !important;
         max-width: 100vw !important;
         width: 100vw !important;
