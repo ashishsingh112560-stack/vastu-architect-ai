@@ -111,12 +111,23 @@ _LANDING_CSS = """
     #cad-crosshair { display: block; }
 }
 
+/* Progressive-Enhancement Scroll Reveal */
+.reveal-enabled .scroll-reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    will-change: opacity, transform;
+}
+.reveal-enabled .scroll-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Foreground Container strictly above canvas */
 .landing-foreground {
     position: relative;
     z-index: 10;
     width: 100%;
-    opacity: 1 !important;
 }
 
 /* Sticky Top Navigation */
@@ -180,7 +191,6 @@ _LANDING_CSS = """
     flex-direction: column;
     justify-content: center;
     padding: 52px 0 36px 0;
-    opacity: 1 !important;
 }
 
 .hero-eyebrow {
@@ -277,10 +287,9 @@ _LANDING_CSS = """
 }
 .ticker-sep { color: var(--terracotta); }
 
-/* Sections & Cards - Always opacity: 1 */
+/* Sections & Cards */
 .pipeline-section, .portal-section {
     padding: 52px 0;
-    opacity: 1 !important;
 }
 .portal-section {
     border-top: 1px solid var(--hairline);
@@ -319,7 +328,6 @@ _LANDING_CSS = """
     border-radius: 14px;
     padding: 26px;
     box-shadow: 0 8px 24px rgba(30, 27, 24, 0.06);
-    opacity: 1 !important;
 }
 .stage-card:hover {
     border-color: var(--terracotta);
@@ -380,7 +388,6 @@ _LANDING_CSS = """
     border: 1px solid var(--hairline);
     border-radius: 12px;
     padding: 18px;
-    opacity: 1 !important;
     transition: transform 0.25s ease, border-color 0.25s ease;
     cursor: pointer;
 }
@@ -522,14 +529,14 @@ _LANDING_HTML = """
 
     <div class="landing-container">
       <section class="hero-section" id="top-section">
-        <div class="hero-eyebrow">🧭 VEDIC VASTU SHASTRA • NBC 2016 • REAL-TIME 3D</div>
-        <h1 class="hero-headline">
+        <div class="hero-eyebrow scroll-reveal" data-delay="0">🧭 VEDIC VASTU SHASTRA • NBC 2016 • REAL-TIME 3D</div>
+        <h1 class="hero-headline scroll-reveal" data-delay="90">
           Sacred Geometry Meets <span class="accent">Deterministic</span> Spatial Engineering.
         </h1>
-        <p class="hero-subtitle">
+        <p class="hero-subtitle scroll-reveal" data-delay="180">
           Generate zero-overlap residential blueprints, audit Vedic energy quadrants, and step inside every room with a synchronized 3-window 2D CAD, floor-isolated 3D, and furnished interior studio.
         </p>
-        <div class="hero-ctas">
+        <div class="hero-ctas scroll-reveal" data-delay="270">
           <button type="button" class="btn-primary js-launch-studio" id="hero-enter-btn" data-preset="">
             Enter Architectural Studio →
           </button>
@@ -538,7 +545,7 @@ _LANDING_HTML = """
           </button>
         </div>
 
-        <div class="telemetry-strip">
+        <div class="telemetry-strip scroll-reveal" data-delay="340">
           <span>08 VEDIC ZONES</span><span class="ticker-sep">•</span>
           <span>NBC 2016 COMPLIANT</span><span class="ticker-sep">•</span>
           <span>3-WINDOW LIVE 3D</span><span class="ticker-sep">•</span>
@@ -548,10 +555,10 @@ _LANDING_HTML = """
       </section>
 
       <section class="pipeline-section" id="system-section">
-        <div class="section-kicker">SPATIAL SYNTHESIS PIPELINE</div>
-        <h2 class="section-title">Four Pillars of Autonomous Residence Design</h2>
+        <div class="section-kicker scroll-reveal" data-delay="0">SPATIAL SYNTHESIS PIPELINE</div>
+        <h2 class="section-title scroll-reveal" data-delay="90">Four Pillars of Autonomous Residence Design</h2>
         <div class="pipeline-grid">
-          <div class="stage-card">
+          <div class="stage-card scroll-reveal" data-delay="0">
             <div class="stage-num">01 / DETERMINISTIC GEOMETRY</div>
             <h3 class="stage-heading">Zero-Overlap Shapely Spatial Packing</h3>
             <p class="stage-desc">
@@ -564,7 +571,7 @@ _LANDING_HTML = """
             </div>
           </div>
 
-          <div class="stage-card">
+          <div class="stage-card scroll-reveal" data-delay="90">
             <div class="stage-num">02 / VEDIC VASTU SHASTRA</div>
             <h3 class="stage-heading">8-Zone Directional Quadrant Intelligence</h3>
             <p class="stage-desc">
@@ -577,7 +584,7 @@ _LANDING_HTML = """
             </div>
           </div>
 
-          <div class="stage-card">
+          <div class="stage-card scroll-reveal" data-delay="180">
             <div class="stage-num">03 / 3-WINDOW LIVE 3D</div>
             <h3 class="stage-heading">Synchronized 2D CAD, 3D Model &amp; Room Diorama</h3>
             <p class="stage-desc">
@@ -590,7 +597,7 @@ _LANDING_HTML = """
             </div>
           </div>
 
-          <div class="stage-card">
+          <div class="stage-card scroll-reveal" data-delay="270">
             <div class="stage-num">04 / BUDGET-DRIVEN UNLOCKING</div>
             <h3 class="stage-heading">Smart Land + ₹ Gate &amp; Fabrication Exports</h3>
             <p class="stage-desc">
@@ -606,31 +613,31 @@ _LANDING_HTML = """
       </section>
 
       <section class="portal-section" id="specialist-team-section">
-        <div class="section-kicker">4-SPECIALIST MASTER TEAM</div>
+        <div class="section-kicker scroll-reveal" data-delay="0">4-SPECIALIST MASTER TEAM</div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <h2 class="section-title" style="margin-bottom:0;">Autonomous Multi-Disciplinary Sign-Off</h2>
+          <h2 class="section-title scroll-reveal" data-delay="90" style="margin-bottom:0;">Autonomous Multi-Disciplinary Sign-Off</h2>
           <button type="button" id="cycle-spec-btn" class="btn-outline" style="padding:7px 14px;font-size:0.76rem;">
             Cycle Focus →
           </button>
         </div>
 
         <div class="specialist-carousel" id="specialist-carousel">
-          <div class="spec-card active-focus">
+          <div class="spec-card active-focus scroll-reveal" data-delay="0">
             <div style="font-size:1.3rem;">🏛️</div>
             <div style="font-family:'Syne',sans-serif;font-weight:800;margin:6px 0 4px;">Chief Architect</div>
             <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Enforces 3.5–4.5 ft walking corridors, natural cross-ventilation &amp; habitable aspect ratios.</div>
           </div>
-          <div class="spec-card">
+          <div class="spec-card scroll-reveal" data-delay="90">
             <div style="font-size:1.3rem;">🏗️</div>
             <div style="font-family:'Syne',sans-serif;font-weight:800;margin:6px 0 4px;">Structural Engineer</div>
             <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Validates ≥7.5'×11' stacked staircase cores, wet-shaft alignment &amp; ≤16 ft RCC spans.</div>
           </div>
-          <div class="spec-card">
+          <div class="spec-card scroll-reveal" data-delay="180">
             <div style="font-size:1.3rem;">🧱</div>
             <div style="font-family:'Syne',sans-serif;font-weight:800;margin:6px 0 4px;">Master Builder</div>
             <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Verifies 9″ outer / 4.5″ inner brick walls, door swing clearances &amp; ₹ Lakh BOQ fit.</div>
           </div>
-          <div class="spec-card">
+          <div class="spec-card scroll-reveal" data-delay="270">
             <div style="font-size:1.3rem;">🛋️</div>
             <div style="font-family:'Syne',sans-serif;font-weight:800;margin:6px 0 4px;">Interior Designer</div>
             <div style="font-size:0.82rem;color:#4A4339;line-height:1.45;">Audits full-scale furniture clearances: ≥9.5' bedrooms, ≥12' living &amp; ≥5'×7' baths.</div>
@@ -640,8 +647,8 @@ _LANDING_HTML = """
         <div class="portal-box">
           <div class="portal-header">
             <div>
-              <div class="section-kicker">READY TO DESIGN</div>
-              <h3 class="section-title" style="margin-bottom:0;">Enter the Architectural Studio</h3>
+              <div class="section-kicker scroll-reveal" data-delay="0">READY TO DESIGN</div>
+              <h3 class="section-title scroll-reveal" data-delay="90" style="margin-bottom:0;">Enter the Architectural Studio</h3>
             </div>
             <button type="button" class="btn-primary js-launch-studio" id="portal-launch-btn" data-preset="">
               Launch Main Working Area →
@@ -649,7 +656,7 @@ _LANDING_HTML = """
           </div>
 
           <div class="preset-grid">
-            <div class="preset-card js-launch-studio" data-preset="starter">
+            <div class="preset-card js-launch-studio scroll-reveal" data-delay="0" data-preset="starter">
               <div>
                 <div class="preset-tier">Starter Residence</div>
                 <div class="preset-name">Starter 2BHK • ₹25L</div>
@@ -658,7 +665,7 @@ _LANDING_HTML = """
               <div class="preset-action">Load Starter 2BHK →</div>
             </div>
 
-            <div class="preset-card js-launch-studio" data-preset="duplex">
+            <div class="preset-card js-launch-studio scroll-reveal" data-delay="90" data-preset="duplex">
               <div>
                 <div class="preset-tier">Vedic Family Home</div>
                 <div class="preset-name">Vastu 3BHK Duplex • ₹55L</div>
@@ -667,7 +674,7 @@ _LANDING_HTML = """
               <div class="preset-action">Load 3BHK Duplex →</div>
             </div>
 
-            <div class="preset-card js-launch-studio" data-preset="luxury">
+            <div class="preset-card js-launch-studio scroll-reveal" data-delay="180" data-preset="luxury">
               <div>
                 <div class="preset-tier">Flagship Estate (G+2)</div>
                 <div class="preset-name">Luxury 4BHK Villa • ₹1.1Cr</div>
@@ -689,7 +696,55 @@ export default function(component) {
     const { setTriggerValue, parentElement } = component;
     const root = parentElement || document;
 
-    // 1. Stage 1 Intro Curtain (auto-lift at ~2.0s + Skip Intro)
+    // 1. Progressive-Enhancement Scroll Reveal + Intro Curtain
+    const rootContainer = root.querySelector('.vastu-landing-root');
+    if (rootContainer) {
+        rootContainer.classList.add('reveal-enabled');
+    }
+
+    const revealElements = Array.from(root.querySelectorAll('.scroll-reveal'));
+    const showElement = (el) => {
+        if (!el || el.classList.contains('is-visible')) return;
+        const delayMs = parseInt(el.getAttribute('data-delay') || '0', 10);
+        if (delayMs > 0) {
+            el.style.transitionDelay = `${delayMs}ms`;
+        }
+        el.classList.add('is-visible');
+    };
+
+    const checkScrollReveals = () => {
+        const vh = window.innerHeight || 900;
+        revealElements.forEach((el) => {
+            if (el.classList.contains('is-visible')) return;
+            const rect = el.getBoundingClientRect();
+            if (rect.top < vh * 0.94) {
+                showElement(el);
+            }
+        });
+    };
+
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        showElement(entry.target);
+                        io.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.08, rootMargin: '0px 0px -40px 0px' }
+        );
+        revealElements.forEach((el) => io.observe(el));
+    }
+
+    window.addEventListener('scroll', checkScrollReveals, { passive: true });
+    const stMainScroll = document.querySelector('[data-testid="stMain"]');
+    if (stMainScroll) {
+        stMainScroll.addEventListener('scroll', checkScrollReveals, { passive: true });
+    }
+
+    // Intro Curtain (auto-lift at ~2.0s + Skip Intro)
     const curtain = root.querySelector('#preloader-curtain');
     const pctEl = root.querySelector('#curtain-pct');
     const rectEl = root.querySelector('#svg-rect');
@@ -702,6 +757,12 @@ export default function(component) {
         if (curtainDone || !curtain) return;
         curtainDone = true;
         curtain.classList.add('lifted');
+        // Stagger above-the-fold hero reveals immediately after curtain lifts
+        const heroReveals = Array.from(root.querySelectorAll('.hero-section .scroll-reveal'));
+        heroReveals.forEach((el, idx) => {
+            setTimeout(() => showElement(el), idx * 75);
+        });
+        checkScrollReveals();
         setTimeout(() => {
             curtain.style.display = 'none';
         }, 850);

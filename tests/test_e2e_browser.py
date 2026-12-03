@@ -113,7 +113,25 @@ def test_streamlit_landing_and_studio_e2e():
             )
             assert scroll_h > 1000, f"Expected landing scrollHeight > 1000, got {scroll_h}"
 
-            # 2. Click Enter Architectural Studio (Components v2 trigger, no window.top.location)
+            # Confirm scroll-reveal activates .is-visible (opacity === "1") on 4-Pillar & 4-Specialist cards
+            page.locator("#system-section").scroll_into_view_if_needed()
+            time.sleep(0.9)
+            page.locator("#specialist-team-section").scroll_into_view_if_needed()
+            time.sleep(0.9)
+            assert page.locator("#system-section .stage-card.scroll-reveal.is-visible").count() >= 4, (
+                "4-Pillar cards should reveal with .is-visible on scroll"
+            )
+            assert page.locator("#specialist-team-section .spec-card.scroll-reveal.is-visible").count() >= 4, (
+                "4-Specialist cards should reveal with .is-visible on scroll"
+            )
+            pillar_opacity = page.locator("#system-section .stage-card").first.evaluate(
+                "el => getComputedStyle(el).opacity"
+            )
+            assert pillar_opacity == "1", f"Expected stage-card opacity '1', got {pillar_opacity}"
+
+            # Scroll back up and click Enter Architectural Studio (Components v2 trigger)
+            enter_btn.scroll_into_view_if_needed()
+            time.sleep(0.3)
             enter_btn.click()
             page.wait_for_function(
                 "() => document.body.innerText.includes('Explore 3D Model') && (document.body.innerText.match(/PASS/g) || []).length >= 4",
@@ -131,6 +149,17 @@ def test_streamlit_landing_and_studio_e2e():
             ):
                 assert specialist in body_text, f"Missing specialist badge: {specialist}"
             assert body_text.count("PASS") >= 4, "Expected all 4 specialist badges to show PASS"
+
+            # Confirm ZERO <pre> or <code> blocks rendered under Specialist Team Sign-Off
+            pre_count = page.evaluate(
+                """() => {
+                    const hdr = Array.from(document.querySelectorAll('h4')).find(h => h.innerText.includes('Specialist Team Sign-Off'));
+                    if (!hdr || !hdr.parentElement) return 0;
+                    const next = hdr.parentElement.nextElementSibling;
+                    return next ? next.querySelectorAll('pre, code').length : 0;
+                }"""
+            )
+            assert pre_count == 0, f"Found {pre_count} <pre>/<code> blocks under Specialist Team Sign-Off"
 
             # 3. Verify Swimming Pool & Home Cinema are disabled at default 30x50 / 55L
             pool_cb = page.locator("label:has-text('Swimming Pool') input[type='checkbox']").first

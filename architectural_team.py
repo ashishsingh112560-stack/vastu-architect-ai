@@ -455,29 +455,26 @@ def _build_sign_off_html(reports: List[SpecialistReport], theme_mode: str = "vel
                 f"{icon} {iss.message[:90]}{'…' if len(iss.message)>90 else ''}</div>"
             )
 
-        cards.append(f"""
-        <div style="flex:1;min-width:160px;background:{bg};border-radius:8px;
-                    border:1px solid rgba(30,27,24,0.14);padding:12px 14px;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-            <span style="font-size:1.3rem;">{rep.role_emoji}</span>
-            <div>
-              <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:0.80rem;
-                          font-weight:700;color:{ink};">{rep.specialist}</div>
-              <span style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;
-                           font-weight:700;color:{badge_fg};background:{badge_bg};
-                           border-radius:4px;padding:1px 7px;">{status_txt}</span>
-            </div>
-          </div>
-          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:0.70rem;
-                      color:{muted};margin-top:2px;">{rep.notes}</div>
-          {issue_lines}
-        </div>""")
+        card_html = (
+            f"<div style='background:{bg};border-radius:10px;border:1px solid rgba(30,27,24,0.16);padding:12px 14px;'>"
+            f"<div style='display:flex;align-items:center;gap:8px;margin-bottom:6px;'>"
+            f"<span style='font-size:1.3rem;'>{rep.role_emoji}</span>"
+            f"<div>"
+            f"<div style='font-family:\"Plus Jakarta Sans\",sans-serif;font-size:0.82rem;font-weight:700;color:{ink};'>{rep.specialist}</div>"
+            f"<span style='font-family:\"JetBrains Mono\",monospace;font-size:0.68rem;font-weight:700;color:{badge_fg};background:{badge_bg};border-radius:4px;padding:1px 7px;'>{status_txt}</span>"
+            f"</div></div>"
+            f"<div style='font-family:\"Plus Jakarta Sans\",sans-serif;font-size:0.72rem;color:{muted};margin-top:2px;'>{rep.notes}</div>"
+            f"{issue_lines}"
+            f"</div>"
+        )
+        cards.append(" ".join(line.strip() for line in card_html.splitlines() if line.strip()))
 
-    return (
-        "<div style='display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;'>"
+    raw_strip = (
+        "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0;'>"
         + "".join(cards)
         + "</div>"
     )
+    return " ".join(line.strip() for line in raw_strip.splitlines() if line.strip())
 
 
 # ---------------------------------------------------------------------------

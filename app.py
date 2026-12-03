@@ -47,6 +47,11 @@ from interior_designer import (
 from cost_estimator import estimate_interior_cost
 
 
+def clean_html(raw: str) -> str:
+    """Strip leading indentation from multiline HTML so Streamlit Markdown never renders <pre><code> blocks."""
+    return " ".join(line.strip() for line in raw.splitlines() if line.strip())
+
+
 def _apply_preset_and_enter_studio(preset_key: str | None = None):
     """Configures plot_params and floorplan for an optional quick-launch preset and enters 'studio' mode."""
     presets = {
@@ -820,7 +825,7 @@ def main():
             map_report=_map_rpt_for_audit,
             theme_mode=theme_mode
         )
-        st.markdown(_audit_report.sign_off_html, unsafe_allow_html=True)
+        st.markdown(clean_html(_audit_report.sign_off_html), unsafe_allow_html=True)
         if _audit_report.overall_ok:
             st.success("✅ All 4 specialists have cleared this design for construction.")
         else:
