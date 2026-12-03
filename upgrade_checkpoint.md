@@ -1,0 +1,15 @@
+# Vastu Architect AI — Master Upgrade Checkpoint
+
+Execution tracker for **Path A** (Streamlit Cloud Studio Upgrades) and **Path B** (FastAPI + Native Next.js / Three.js Flagship Studio).
+
+| Phase | Title | Status | Verified Details | Commit |
+|---|---|---|---|---|
+| **A1** | Livable Grid Floor-Plan Engine & Bug-Free 4-Specialist Audit | `VERIFIED` | 32 passed in `tests/test_floorplan.py` (`floorplan_engine.py`, `architectural_team.py`, `tests/test_floorplan.py`) | `5a538af` / checkpointed |
+| **A2** | Gemini 4 Hydrogen Key Setup, Hard Land + Budget Amenity Locks & Uploaded Map One-Click Build | `PENDING` | — | — |
+| **A3** | Pure-Python Cloud GLB Export, Readable Vellum Alerts & 3D Architectural Realism | `PENDING` | — | — |
+| **A4** | Desktop-First Full-Screen Shape-Forming Intro Curtain & Cinematic Scroll Showcase | `PENDING` | — | — |
+| **A5** | Streamlit Playwright E2E QA & Live Push to `origin main` | `PENDING` | — | — |
+| **B1** | FastAPI Engineering Engine API (`api/`) | `PENDING` | — | — |
+| **B2** | Next.js + TypeScript + Tailwind + Three.js Flagship Frontend Scaffold (`web_app/`) | `PENDING` | — | — |
+| **B3** | Native Full-Viewport Cinematic Landing (`/`) & 3-Window 3D Architectural Studio (`/studio`) | `PENDING` | — | — |
+| **B4** | Full-Stack Verification, One-Click Windows Launchers & Final Git Push | `PENDING` | — | — |
