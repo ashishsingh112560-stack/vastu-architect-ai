@@ -5,7 +5,7 @@ Execution tracker for **Path A** (Streamlit Cloud Studio Upgrades) and **Path B*
 | Phase | Title | Status | Verified Details | Commit |
 |---|---|---|---|---|
 | **A1** | Livable Grid Floor-Plan Engine & Bug-Free 4-Specialist Audit | `VERIFIED` | 32 passed in `tests/test_floorplan.py` (`floorplan_engine.py`, `architectural_team.py`, `tests/test_floorplan.py`) | `5a538af` / checkpointed |
-| **A2** | Gemini 4 Hydrogen Key Setup, Hard Land + Budget Amenity Locks & Uploaded Map One-Click Build | `PENDING` | — | — |
+| **A2** | Gemini 4 Hydrogen Key Setup, Hard Land + Budget Amenity Locks & Uploaded Map One-Click Build | `VERIFIED` | 38 passed in `pytest -v` + live `ai_assistant.py` smoke test (`ai_assistant.py`, `map_analyzer.py`, `building_rules.py`, `app.py`) | Phase A2 |
 | **A3** | Pure-Python Cloud GLB Export, Readable Vellum Alerts & 3D Architectural Realism | `PENDING` | — | — |
 | **A4** | Desktop-First Full-Screen Shape-Forming Intro Curtain & Cinematic Scroll Showcase | `PENDING` | — | — |
 | **A5** | Streamlit Playwright E2E QA & Live Push to `origin main` | `PENDING` | — | — |

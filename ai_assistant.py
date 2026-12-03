@@ -40,7 +40,8 @@ LLM_PROVIDER = (_get_secret("LLM_PROVIDER", "gemini") or "gemini").lower()
 OLLAMA_BASE_URL = _get_secret("OLLAMA_BASE_URL") or _get_secret("OLLAMA_HOST") or "http://localhost:11434"
 OLLAMA_MODEL = _get_secret("OLLAMA_MODEL", "qwen2.5:7b") or "qwen2.5:7b"
 GEMINI_API_KEY = _get_secret("GEMINI_API_KEY")
-GEMINI_MODEL = _get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+GEMINI_MODEL = _get_secret("GEMINI_MODEL", "gemini-4-hydrogen") or "gemini-4-hydrogen"
+GEMINI_FALLBACK_MODEL = _get_secret("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
 
 PREFERRED_OLLAMA_MODELS = [OLLAMA_MODEL, "qwen2.5:7b", "llama3.1:8b", "qwen2.5", "llama3.1", "mistral"]
 
@@ -162,9 +163,10 @@ def _call_gemini(
     if not api_key or api_key == "your_free_google_ai_studio_key_here":
         return None
 
-    primary_model = _get_secret("GEMINI_MODEL", GEMINI_MODEL) or "gemini-3.5-flash-lite"
+    primary_model = _get_secret("GEMINI_MODEL", GEMINI_MODEL) or "gemini-4-hydrogen"
+    fallback_model = _get_secret("GEMINI_FALLBACK_MODEL", GEMINI_FALLBACK_MODEL) or "gemini-3.5-flash-lite"
     candidate_models = []
-    for m in (primary_model, "gemini-3.8-flash", "gemini-2.5-flash"):
+    for m in (primary_model, fallback_model):
         if m and m not in candidate_models:
             candidate_models.append(m)
 
@@ -172,7 +174,7 @@ def _call_gemini(
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=8000))
         config_kwargs: Dict[str, Any] = {
             "system_instruction": system_prompt,
             "response_mime_type": "application/json" if json_mode else "text/plain",

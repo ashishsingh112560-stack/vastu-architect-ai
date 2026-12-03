@@ -59,6 +59,8 @@ class MapAnalysisReport:
         "front": 0.0, "rear": 0.0, "left": 0.0, "right": 0.0
     })
     feasibility: Dict[str, FeasibilityDecision] = field(default_factory=dict)
+    blocked_amenities: List[str] = field(default_factory=list)
+    feasible_upgrades: List[str] = field(default_factory=list)
     summary_text: str = ""
     analysis_method: str = "unknown"   # "gemini" | "heuristic"
 
@@ -156,13 +158,14 @@ def _call_gemini_vision(
     plot_l: float,
     extras: List[str],
     api_key: str,
+    primary_model: str = "gemini-4-hydrogen",
+    fallback_model: str = "gemini-3.5-flash-lite",
 ) -> Optional[Dict[str, Any]]:
-    """Call Gemini Vision and return the parsed JSON dict, or None on failure."""
+    """Call Gemini Vision via google-genai SDK and return the parsed JSON dict, or None on failure."""
     try:
-        import google.generativeai as genai  # type: ignore
-        genai.configure(api_key=api_key)
+        from google import genai
+        from google.genai import types
 
-        # Determine MIME type
         fname_lower = filename.lower()
         if fname_lower.endswith(".pdf"):
             mime = "application/pdf"
@@ -171,10 +174,8 @@ def _call_gemini_vision(
         else:
             mime = "image/jpeg"
 
-        # For PDF, extract first page as JPEG via PIL if available
         if mime == "application/pdf":
             try:
-                from PIL import Image  # type: ignore
                 import fitz  # PyMuPDF  # type: ignore
                 doc = fitz.open(stream=image_bytes, filetype="pdf")
                 page = doc[0]
@@ -182,26 +183,35 @@ def _call_gemini_vision(
                 image_bytes = pix.tobytes("jpeg")
                 mime = "image/jpeg"
             except Exception:
-                # Fall through — send raw PDF bytes, Gemini can handle them
                 pass
 
-        b64 = base64.b64encode(image_bytes).decode()
-        model = genai.GenerativeModel("gemini-2.5-flash")
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=8000))
         prompt = _build_prompt(plot_w, plot_l, extras)
+        contents = [
+            types.Part.from_bytes(data=image_bytes, mime_type=mime),
+            prompt,
+        ]
 
-        response = model.generate_content(
-            [
-                {"mime_type": mime, "data": b64},
-                prompt,
-            ]
-        )
-        raw = response.text.strip()
-        # Strip possible markdown code fences
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-        return json.loads(raw)
+        for model_name in dict.fromkeys([primary_model, fallback_model]):
+            if not model_name:
+                continue
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                raw = (getattr(response, "text", None) or "").strip()
+                if not raw:
+                    continue
+                if raw.startswith("```"):
+                    raw = raw.split("```")[1]
+                    if raw.startswith("json"):
+                        raw = raw[4:]
+                return json.loads(raw)
+            except Exception:
+                continue
+        return None
 
     except Exception as exc:
         print(f"[map_analyzer] Gemini Vision failed: {exc}")
@@ -469,9 +479,13 @@ def analyze_uploaded_house_map(
 
     # --- Attempt Gemini Vision ---
     api_key: Optional[str] = None
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+    fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
     try:
         import streamlit as st  # type: ignore
         api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
+        primary_model = st.secrets.get("GEMINI_MODEL") or primary_model
+        fallback_model = st.secrets.get("GEMINI_FALLBACK_MODEL") or fallback_model
     except Exception:
         api_key = os.getenv("GEMINI_API_KEY")
 
@@ -482,7 +496,9 @@ def analyze_uploaded_house_map(
         parsed = _call_gemini_vision(
             uploaded_bytes, filename,
             plot_width_ft, plot_length_ft,
-            extras, api_key
+            extras, api_key,
+            primary_model=primary_model,
+            fallback_model=fallback_model,
         )
         if parsed:
             method = "gemini"
@@ -564,6 +580,9 @@ def analyze_uploaded_house_map(
 
     summary = "\n".join(lines)
 
+    blocked_amenities = [dec.item for dec in feasibility.values() if not dec.allowed]
+    feasible_upgrades = [dec.item for dec in feasibility.values() if dec.allowed]
+
     return MapAnalysisReport(
         rooms=rooms,
         entrance_dir=detected_facing,
@@ -573,6 +592,8 @@ def analyze_uploaded_house_map(
         detected_rooms=rooms,
         setbacks=setbacks,
         feasibility=feasibility,
+        blocked_amenities=blocked_amenities,
+        feasible_upgrades=feasible_upgrades,
         summary_text=summary,
         analysis_method=method,
     )
