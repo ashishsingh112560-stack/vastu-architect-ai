@@ -58,7 +58,9 @@ def validate_room_geometries(rooms: List[Room], envelope: Tuple[float, float, fl
 
 def generate_walls_and_openings(rooms: List[Room], envelope: Tuple[float, float, float, float], floor: int = 1) -> Tuple[List[Wall], List[Door], List[Window]]:
     """
-    Derives exterior & interior walls, entrance door, internal doors, and exterior windows for a floor.
+    Derives exterior & interior walls, road-facing main entrance door, pairwise
+    Door / Open Archway connections (100% BFS walkable without bedroom/bath
+    pass-through), and exterior windows for a floor.
     """
     walls: List[Wall] = []
     doors: List[Door] = []
@@ -72,26 +74,124 @@ def generate_walls_and_openings(rooms: List[Room], envelope: Tuple[float, float,
     walls.append(Wall(id=f"W_EXT_N_F{floor}", start_x=env_max_x, start_y=env_max_y, end_x=env_min_x, end_y=env_max_y, thickness=0.23, wall_type="exterior", floor=floor))
     walls.append(Wall(id=f"W_EXT_W_F{floor}", start_x=env_min_x, start_y=env_max_y, end_x=env_min_x, end_y=env_min_y, thickness=0.23, wall_type="exterior", floor=floor))
 
-    # 2. Interior partition walls along room boundaries
+    # 2. Pairwise Doors & Open Archways (>= 6.0 ft = 1.85 m) + 1F Main Exterior Entrance Door (>= 3.5 ft = 1.07 m)
     door_idx = 1
     win_idx = 1
+    added_edges: set = set()
+
+    def _add_door(
+        x: float,
+        y: float,
+        width: float,
+        connects: List[str],
+        swing: str = "inward_right",
+        target_rooms: Optional[List[Room]] = None,
+    ) -> None:
+        nonlocal door_idx
+        key = tuple(sorted(connects))
+        if key in added_edges:
+            return
+        added_edges.add(key)
+        d = Door(
+            id=f"D_F{floor}_{door_idx}",
+            x=round(x, 2),
+            y=round(y, 2),
+            width=round(width, 2),
+            height=2.1,
+            swing_direction=swing,
+            connects=connects,
+            floor=floor,
+        )
+        doors.append(d)
+        if target_rooms:
+            for tr in target_rooms:
+                tr.doors.append(d)
+        door_idx += 1
+
+    if floor == 1 and rooms:
+        entry_room = next((r for r in rooms if r.room_type == RoomType.LIVING_ROOM), None)
+        if entry_room is None:
+            entry_room = next((r for r in rooms if r.room_type in (RoomType.PARKING, RoomType.UTILITY, RoomType.DINING_ROOM)), rooms[0])
+        if abs((entry_room.y + entry_room.length) - env_max_y) < 0.25:
+            ex_x = entry_room.x + entry_room.width * 0.5
+            ex_y = entry_room.y + entry_room.length
+        elif abs((entry_room.x + entry_room.width) - env_max_x) < 0.25:
+            ex_x = entry_room.x + entry_room.width
+            ex_y = entry_room.y + entry_room.length * 0.5
+        elif abs(entry_room.y - env_min_y) < 0.25:
+            ex_x = entry_room.x + entry_room.width * 0.5
+            ex_y = entry_room.y
+        else:
+            ex_x = entry_room.x
+            ex_y = entry_room.y + entry_room.length * 0.5
+        _add_door(
+            ex_x,
+            ex_y,
+            width=max(1.10, min(1.25, entry_room.width * 0.35)),
+            connects=["EXTERIOR", entry_room.id],
+            swing="main_entry",
+            target_rooms=[entry_room],
+        )
+
+    _CIRC_TYPES = {
+        RoomType.UTILITY,
+        RoomType.LIVING_ROOM,
+        RoomType.DINING_ROOM,
+        RoomType.STAIRCASE,
+        RoomType.STORE_ROOM,
+        RoomType.BALCONY,
+        RoomType.PARKING,
+    }
+    _ARCH_TYPES = {RoomType.LIVING_ROOM, RoomType.DINING_ROOM, RoomType.UTILITY}
+
+    def _shared_segment(a: Room, b: Room) -> Optional[Tuple[float, float, float]]:
+        tol = 0.08
+        if abs((a.x + a.width) - b.x) < tol or abs((b.x + b.width) - a.x) < tol:
+            wall_x = (a.x + a.width) if abs((a.x + a.width) - b.x) < tol else a.x
+            y0 = max(a.y, b.y)
+            y1 = min(a.y + a.length, b.y + b.length)
+            if y1 - y0 > 0.42:
+                return (wall_x, (y0 + y1) * 0.5, y1 - y0)
+        if abs((a.y + a.length) - b.y) < tol or abs((b.y + b.length) - a.y) < tol:
+            wall_y = (a.y + a.length) if abs((a.y + a.length) - b.y) < tol else a.y
+            x0 = max(a.x, b.x)
+            x1 = min(a.x + a.width, b.x + b.width)
+            if x1 - x0 > 0.42:
+                return ((x0 + x1) * 0.5, wall_y, x1 - x0)
+        return None
+
+    for i in range(len(rooms)):
+        for j in range(i + 1, len(rooms)):
+            ra, rb = rooms[i], rooms[j]
+            seg = _shared_segment(ra, rb)
+            if seg is None:
+                continue
+            mx, my, overlap = seg
+            a_circ = ra.room_type in _CIRC_TYPES
+            b_circ = rb.room_type in _CIRC_TYPES
+            if not a_circ and not b_circ:
+                continue
+            if (ra.room_type == RoomType.BATHROOM_WC and rb.room_type == RoomType.PARKING) or (
+                rb.room_type == RoomType.BATHROOM_WC and ra.room_type == RoomType.PARKING
+            ):
+                continue
+
+            if a_circ and b_circ and ra.room_type in _ARCH_TYPES and rb.room_type in _ARCH_TYPES and overlap >= 1.95:
+                w = min(2.10, max(1.85, overlap - 0.25))
+                _add_door(mx, my, width=w, connects=[ra.id, rb.id], swing="archway", target_rooms=[ra, rb])
+            else:
+                other = rb if a_circ else ra
+                if other.room_type == RoomType.BATHROOM_WC:
+                    w = min(0.80, max(0.75, overlap - 0.15))
+                elif other.room_type == RoomType.PUJA_ROOM:
+                    w = min(0.85, max(0.76, overlap - 0.15))
+                elif other.room_type in (RoomType.MASTER_BEDROOM, RoomType.LIVING_ROOM, RoomType.KITCHEN):
+                    w = min(1.00, max(0.85, overlap - 0.15))
+                else:
+                    w = min(0.92, max(0.80, overlap - 0.15))
+                _add_door(mx, my, width=w, connects=[ra.id, rb.id], swing="inward_right", target_rooms=[ra, rb])
 
     for r in rooms:
-        d_x = round(r.x + min(0.6, r.width / 4), 2)
-        d_y = round(r.y, 2)
-        door = Door(
-            id=f"D_F{floor}_{door_idx}",
-            x=d_x,
-            y=d_y,
-            width=1.0 if r.room_type == RoomType.LIVING_ROOM else 0.9,
-            height=2.1,
-            swing_direction="inward_right",
-            connects=[r.id],
-            floor=floor
-        )
-        doors.append(door)
-        r.doors.append(door)
-        door_idx += 1
 
         w_x = None
         w_y = None
@@ -243,24 +343,24 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
         #   Kitchen >= 8.0' (7.0' compact), Bath >= 5.0' x 7.0', Puja >= 4.5' x 5.0',
         #   Corridor 3.5'-4.5', Staircase >= 7.5' x 11.0'.
         # =========================================================================
-        bay_s1 = round(max(min(3.55, env_w * 0.52), env_w * 0.50), 2)
+        bay_s1 = round(max(min(3.66, env_w * 0.54), env_w * 0.52), 2)
         bay_s2 = round(env_w - bay_s1, 2)
 
         if env_l >= 9.0:
-            l_s = round(max(3.40, env_l * 0.302), 2)
-            corr_l = round(min(1.22, max(1.08, env_l * 0.096)), 2)
+            l_s = round(max(3.61, env_l * 0.321), 2)
+            corr_l = round(min(1.22, max(1.07, env_l * 0.095)), 2)
             upper_l = round(env_l - l_s - corr_l, 2)
-            l_n_east = round(max(3.66, upper_l * 0.54), 2)
+            l_n_east = round(max(3.66, upper_l * 0.558), 2)
             l_m_east = round(upper_l - l_n_east, 2)
-            l_stair = round(max(3.36, upper_l * 0.495), 2)
+            l_stair = round(max(3.20, min(upper_l * 0.54, max(3.60, l_m_east + 0.50))), 2)
             l_nw_top = round(upper_l - l_stair, 2)
         else:
             l_s = round(env_l * 0.32, 2)
             corr_l = round(max(0.95, env_l * 0.14), 2)
             upper_l = round(env_l - l_s - corr_l, 2)
-            l_n_east = round(upper_l * 0.52, 2)
+            l_n_east = round(upper_l * 0.54, 2)
             l_m_east = round(upper_l - l_n_east, 2)
-            l_stair = round(upper_l * 0.50, 2)
+            l_stair = round(upper_l * 0.58, 2)
             l_nw_top = round(upper_l - l_stair, 2)
 
         y_south = env_min_y
@@ -272,14 +372,21 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
         ne_w = round(max(min(3.90, env_w * 0.58), env_w * 0.56), 2)
         nw_w = round(env_w - ne_w, 2)
 
-        # Central-West Staircase Shaft (identical coordinates across all floors)
-        stair_w = nw_w
+        # Central-West Staircase Shaft (identical coordinates across all floors, capped 75-115 sq.ft)
+        stair_w = round(min(nw_w, 2.35), 2)
         stair_x = env_min_x
         stair_y = y_mid
-        stair_l = l_stair
+        stair_l = round(min(l_stair, 4.40), 2)
 
-        bath_h = round(min(l_nw_top * 0.52, max(1.55, l_nw_top * 0.47)), 2)
+        if env_l >= 9.0:
+            _max_bath_h = 1.54 if plot.include_home_theater else max(1.65, min(nw_w, 2.80) / 1.60)
+            bath_h = round(max(1.53, min(l_nw_top * 0.52, _max_bath_h)), 2)
+        else:
+            bath_h = round(min(l_nw_top * 0.50, max(1.0, l_nw_top * 0.45)), 2)
         park_h = round(l_nw_top - bath_h, 2)
+        if park_h < 0.55 and env_l >= 9.0 and not plot.include_home_theater:
+            bath_h = round(l_nw_top, 2)
+            park_h = 0.0
 
         puja_w = round(min(1.55, max(1.40, ne_w * 0.36)), 2)
         puja_l = round(min(1.75, max(1.55, l_m_east * 0.54)), 2)
@@ -376,28 +483,48 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 floor=1,
                 zone=CompassDirection.EAST
             ))
+        bath_w = nw_w if nw_w <= 2.95 else round(nw_w * 0.65, 2)
         rooms.append(Room(
             id="rm_g_bath",
             name="Ground Toilet / Bath",
             room_type=RoomType.BATHROOM_WC,
             x=env_min_x,
             y=y_nw_top,
-            width=nw_w,
+            width=bath_w,
             length=bath_h,
             floor=1,
             zone=CompassDirection.NORTH_WEST
         ))
-        rooms.append(Room(
-            id="rm_g_park",
-            name="Car Parking / Porch",
-            room_type=RoomType.PARKING,
-            x=env_min_x,
-            y=round(y_nw_top + bath_h, 2),
-            width=nw_w,
-            length=park_h,
-            floor=1,
-            zone=CompassDirection.NORTH_WEST
-        ))
+        if nw_w - bath_w >= 0.40:
+            rooms.append(Room(
+                id="rm_g_linen",
+                name="Powder & Linen Alcove",
+                room_type=RoomType.STORE_ROOM,
+                x=round(env_min_x + bath_w, 2),
+                y=y_nw_top,
+                width=round(nw_w - bath_w, 2),
+                length=bath_h,
+                floor=1,
+                zone=CompassDirection.NORTH_WEST
+            ))
+        if park_h >= 0.50:
+            park_area_sqft = (nw_w * park_h) / (_FT * _FT)
+            park_label = (
+                "Car Parking / Porch"
+                if (park_area_sqft >= 135.0 and nw_w >= 9.0 * _FT and park_h >= 15.0 * _FT)
+                else "Entry Verandah / Bike Porch"
+            )
+            rooms.append(Room(
+                id="rm_g_park",
+                name=park_label,
+                room_type=RoomType.PARKING,
+                x=env_min_x,
+                y=round(y_nw_top + bath_h, 2),
+                width=nw_w,
+                length=park_h,
+                floor=1,
+                zone=CompassDirection.NORTH_WEST
+            ))
 
         if plot.include_swimming_pool:
             liv_w = round(max(3.66, ne_w * 0.65), 2)
@@ -513,11 +640,23 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             room_type=RoomType.BATHROOM_WC,
             x=env_min_x,
             y=y_nw_top,
-            width=nw_w,
+            width=bath_w,
             length=bath_h,
             floor=2,
             zone=CompassDirection.NORTH_WEST
         ))
+        if nw_w - bath_w >= 0.40:
+            rooms.append(Room(
+                id="rm_f2_linen",
+                name="Upper Linen & Wash",
+                room_type=RoomType.STORE_ROOM,
+                x=round(env_min_x + bath_w, 2),
+                y=y_nw_top,
+                width=round(nw_w - bath_w, 2),
+                length=bath_h,
+                floor=2,
+                zone=CompassDirection.NORTH_WEST
+            ))
 
         if plot.include_home_theater:
             rooms.append(Room(
@@ -533,7 +672,7 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 vastu_score=100.0,
                 vastu_remarks="Varuna/Vayu acoustic entertainment sanctuary with tiered seating."
             ))
-            lounge_w = round(ne_w * 0.68, 2)
+            lounge_w = round(max(3.66, ne_w * 0.68), 2)
             balc_w = round(ne_w - lounge_w, 2)
             rooms.append(Room(
                 id="rm_f2_lounge",
@@ -558,17 +697,18 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
                 zone=CompassDirection.NORTH_EAST
             ))
         else:
-            rooms.append(Room(
-                id="rm_f2_balcony",
-                name="Balcony & Terrace",
-                room_type=RoomType.BALCONY,
-                x=env_min_x,
-                y=round(y_nw_top + bath_h, 2),
-                width=nw_w,
-                length=park_h,
-                floor=2,
-                zone=CompassDirection.NORTH_WEST
-            ))
+            if park_h >= 0.50:
+                rooms.append(Room(
+                    id="rm_f2_balcony",
+                    name="Balcony & Terrace",
+                    room_type=RoomType.BALCONY,
+                    x=env_min_x,
+                    y=round(y_nw_top + bath_h, 2),
+                    width=nw_w,
+                    length=park_h,
+                    floor=2,
+                    zone=CompassDirection.NORTH_WEST
+                ))
             rooms.append(Room(
                 id="rm_f2_lounge",
                 name="Family Lounge",
@@ -721,38 +861,28 @@ def generate_vastu_layout(plot: PlotInput) -> FloorPlan:
             zone=CompassDirection.SOUTH_EAST
         ))
 
-        # 3. Bathrooms in West / Mid zone
-        rooms.append(Room(
-            id="rm_bath_attached",
-            name="Attached Bath",
-            room_type=RoomType.BATHROOM_WC,
-            x=env_min_x,
-            y=env_min_y + r_l_south,
-            width=round(c_w_left * 0.50, 2),
-            length=r_l_mid,
-            floor=1,
-            zone=CompassDirection.WEST
-        ))
+        # 3. Bathrooms & Dining in Mid zone (Dining directly accesses Master Bedroom & Common Bath)
+        bath_mid_w = round(c_w_left * 0.50, 2)
         rooms.append(Room(
             id="rm_bath_common",
             name="Common Bath",
             room_type=RoomType.BATHROOM_WC,
-            x=env_min_x + round(c_w_left * 0.50, 2),
+            x=env_min_x,
             y=env_min_y + r_l_south,
-            width=round(c_w_left * 0.50, 2),
+            width=bath_mid_w,
             length=r_l_mid,
             floor=1,
             zone=CompassDirection.WEST
         ))
 
-        # 4. Dining Room in Central East
+        # 4. Dining Room in Central East (spanning to meet Master Bedroom)
         rooms.append(Room(
             id="rm_din",
             name="Dining Area",
             room_type=RoomType.DINING_ROOM,
-            x=env_min_x + c_w_left,
+            x=env_min_x + bath_mid_w,
             y=env_min_y + r_l_south,
-            width=c_w_right,
+            width=round(c_w_right + (c_w_left - bath_mid_w), 2),
             length=r_l_mid,
             floor=1,
             zone=CompassDirection.EAST

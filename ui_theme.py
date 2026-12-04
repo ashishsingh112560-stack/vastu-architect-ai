@@ -711,17 +711,10 @@ def render_hud_bento(
 
 def render_command_bar_container():
     """CSS helpers for prompt presets."""
-    st.markdown("""
-    <style>
-    .preset-chip {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 20px;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.75rem;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        "<style>.preset-chip{display:inline-flex;align-items:center;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:0.75rem;}</style>",
+        unsafe_allow_html=True,
+    )
 
 
 def render_interactive_vastu_mandala_svg(floorplan, theme_mode: str = "vellum") -> str:
@@ -789,7 +782,7 @@ def inject_landing_chrome(view_mode: str = "landing"):
     """Applies full-bleed edge-to-edge layout rules when view_mode == 'landing'."""
     if view_mode != "landing":
         return
-    st.markdown("""
+    css_raw = """
     <style>
     section[data-testid="stSidebar"], [data-testid="collapsedControl"],
     [data-testid="stHeader"], [data-testid="stToolbar"],
@@ -837,4 +830,6 @@ def inject_landing_chrome(view_mode: str = "landing"):
         overflow: hidden !important;
     }
     </style>
-    """, unsafe_allow_html=True)
+    """
+    clean_css = "\n".join(line.strip() for line in css_raw.splitlines() if line.strip())
+    st.markdown(clean_css, unsafe_allow_html=True)

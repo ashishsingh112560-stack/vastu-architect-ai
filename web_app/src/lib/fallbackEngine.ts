@@ -101,18 +101,20 @@ export function generateFallbackDesign(
   const envW = Math.max(3.6, Number((wM - 2 * sbSide).toFixed(2)));
   const envL = Math.max(4.5, Number((lM - sbFront - sbRear).toFixed(2)));
 
-  const bayS1 = Number(Math.max(Math.min(3.55, envW * 0.52), envW * 0.5).toFixed(2));
+  const bayS1 = Number(Math.max(Math.min(3.62, envW * 0.52), envW * 0.5).toFixed(2));
   const bayS2 = Number((envW - bayS1).toFixed(2));
-  const lS = envL >= 9 ? Number(Math.max(3.4, envL * 0.302).toFixed(2)) : Number((envL * 0.32).toFixed(2));
-  const corrL = envL >= 9 ? Number(Math.min(1.22, Math.max(1.08, envL * 0.096)).toFixed(2)) : Number(Math.max(0.95, envL * 0.14).toFixed(2));
+  const lS = envL >= 9 ? Number(Math.max(3.61, envL * 0.321).toFixed(2)) : Number((envL * 0.32).toFixed(2));
+  const corrL = envL >= 9 ? Number(Math.min(1.22, Math.max(1.07, envL * 0.095)).toFixed(2)) : Number(Math.max(0.95, envL * 0.14).toFixed(2));
   const upperL = Number((envL - lS - corrL).toFixed(2));
-  const lNEast = envL >= 9 ? Number(Math.max(3.66, upperL * 0.54).toFixed(2)) : Number((upperL * 0.52).toFixed(2));
+  const lNEast = envL >= 9 ? Number(Math.max(3.66, upperL * 0.558).toFixed(2)) : Number((upperL * 0.52).toFixed(2));
   const lMEast = Number((upperL - lNEast).toFixed(2));
-  const lStair = envL >= 9 ? Number(Math.max(3.36, upperL * 0.495).toFixed(2)) : Number((upperL * 0.5).toFixed(2));
+  const lStair = envL >= 9 ? Number(Math.min(upperL * 0.56, Math.max(3.6, lMEast + 0.7)).toFixed(2)) : Number((upperL * 0.5).toFixed(2));
   const lNwTop = Number((upperL - lStair).toFixed(2));
 
   const neW = Number(Math.max(Math.min(3.9, envW * 0.58), envW * 0.56).toFixed(2));
   const nwW = Number((envW - neW).toFixed(2));
+  const stairW = Number(Math.min(nwW, 2.35).toFixed(2));
+  const stairL = Number(Math.min(lStair, 4.4).toFixed(2));
 
   const ySouth = envMinY;
   const yCorr = Number((envMinY + lS).toFixed(2));
@@ -172,8 +174,8 @@ export function generateFallbackDesign(
       room_type: "Staircase",
       x: envMinX,
       y: yMid,
-      width: nwW,
-      length: lStair,
+      width: stairW,
+      length: stairL,
       floor: 1,
       zone: "West",
       vastu_score: 95,
@@ -220,7 +222,14 @@ export function generateFallbackDesign(
     },
     {
       id: "rm_g_park",
-      name: cfg.include_parking && elig.parking.eligible ? "Car Parking / Porch" : "Front Verandah",
+      name:
+        cfg.include_parking &&
+        elig.parking.eligible &&
+        (nwW * parkH) / (FT_TO_M * FT_TO_M) >= 135 &&
+        nwW >= 9 * FT_TO_M &&
+        parkH >= 15 * FT_TO_M
+          ? "Car Parking / Porch"
+          : "Entry Verandah / Bike Porch",
       room_type: cfg.include_parking && elig.parking.eligible ? "Parking/Porch" : "Balcony",
       x: envMinX,
       y: yNwTop + bathH,
@@ -310,8 +319,8 @@ export function generateFallbackDesign(
         room_type: "Staircase",
         x: envMinX,
         y: yMid,
-        width: nwW,
-        length: lStair,
+        width: stairW,
+        length: stairL,
         floor: 2,
         zone: "West",
         vastu_score: 95,

@@ -19,6 +19,7 @@ from floorplan_engine import generate_vastu_layout
 from drawing_exporter import render_floorplan_2d, export_floorplan_dxf, export_architectural_pdf
 from ai_assistant import (
     parse_natural_language_requirements,
+    parse_custom_requirements_with_eligibility,
     explain_design_choices,
     explain_and_optimize_vastu
 )
@@ -182,6 +183,8 @@ def main():
 
     if st.session_state.get("map_build_notice"):
         st.success(st.session_state["map_build_notice"])
+    if st.session_state.get("custom_req_notice"):
+        st.info(st.session_state["custom_req_notice"])
 
     # Simple vs. Pro Mode Toggle Bar
     mode_c1, mode_c2 = st.columns([3.5, 1.5])
@@ -363,7 +366,7 @@ def main():
     # -------------------------------------------------------------------------
     params = st.session_state.plot_params
 
-    st.markdown("""
+    st.markdown(clean_html("""
     <div style="background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 14px 18px 8px 18px; margin: 14px 0 12px 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-hairline); padding-bottom: 6px; margin-bottom: 10px;">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -375,7 +378,7 @@ def main():
             </div>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     r1_c1, r1_c2, r1_c3, r1_c4 = st.columns([1.1, 1.3, 1.3, 2.3])
     with r1_c1:
@@ -487,6 +490,36 @@ def main():
             key="brief_puja",
         )
 
+    st.markdown(
+        "<div style='font-family: JetBrains Mono, monospace; font-size: 0.70rem; color: #8E95A2; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 10px; margin-bottom: 4px;'>What do you want in your house? (Optional Custom Requirements)</div>",
+        unsafe_allow_html=True,
+    )
+    if "brief_custom_req" not in st.session_state:
+        st.session_state["brief_custom_req"] = params.get("custom_requirements", "")
+    _chip_cols = st.columns(5)
+    _chips = [
+        ("+ Car Parking", "car parking"),
+        ("+ Pooja Room", "pooja room in North-East"),
+        ("+ Home Theater", "acoustic home theater"),
+        ("+ Swimming Pool", "swimming pool"),
+        ("+ 2-Storey Duplex", "2-storey duplex with family lounge"),
+    ]
+    for _ci, (_clbl, _cphrase) in enumerate(_chips):
+        with _chip_cols[_ci]:
+            if st.button(_clbl, key=f"brief_chip_{_ci}", use_container_width=True):
+                _cur = st.session_state.get("brief_custom_req", "").strip()
+                if _cphrase.lower() not in _cur.lower():
+                    st.session_state["brief_custom_req"] = f"{_cur}, {_cphrase}".strip(", ")
+                st.rerun()
+
+    brief_custom_req = st.text_area(
+        "What do you want in your house?",
+        placeholder="e.g. Spacious Master Suite, Pooja room in NE, 2-car porch, home office, or duplex balcony…",
+        height=68,
+        label_visibility="collapsed",
+        key="brief_custom_req",
+    )
+
     btn_row_c1, btn_row_c2 = st.columns([3.2, 1.8])
     with btn_row_c2:
         apply_config_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="brief_apply_btn")
@@ -496,22 +529,6 @@ def main():
         _eff_pool = bool(brief_pool and _elig["pool"]["eligible"])
         _eff_theater = bool(brief_theater and _elig["theater"]["eligible"])
         _eff_puja = bool(brief_puja and _elig["pooja"]["eligible"])
-        st.session_state.plot_params = {
-            "width": brief_w,
-            "length": brief_l,
-            "unit": unit_choice,
-            "facing": brief_facing,
-            "bhk": brief_bhk,
-            "bathrooms": brief_baths,
-            "floors": brief_floors,
-            "budget_lakhs": brief_budget,
-            "parking": _eff_park,
-            "swimming_pool": _eff_pool,
-            "home_theater": _eff_theater,
-            "pooja_room": _eff_puja,
-            "tier": inferred_tier,
-            "style": params.get("style", DEFAULT_STYLE)
-        }
         plot_input = PlotInput(
             plot_width=brief_w,
             plot_length=brief_l,
@@ -526,8 +543,37 @@ def main():
             include_home_theater=_eff_theater,
             include_pooja_room=_eff_puja,
             budget_tier=inferred_tier,
-            interior_style=params.get("style", DEFAULT_STYLE)
+            interior_style=params.get("style", DEFAULT_STYLE),
+            custom_requirements=brief_custom_req.strip(),
         )
+        if brief_custom_req.strip():
+            _custom_res = parse_custom_requirements_with_eligibility(
+                brief_custom_req.strip(),
+                plot_input,
+                map_report=st.session_state.get("map_report"),
+            )
+            plot_input = _custom_res["plot_input"]
+            st.session_state["custom_req_notice"] = _custom_res["summary"]
+        else:
+            st.session_state.pop("custom_req_notice", None)
+
+        st.session_state.plot_params = {
+            "width": plot_input.plot_width,
+            "length": plot_input.plot_length,
+            "unit": unit_choice,
+            "facing": plot_input.facing.value,
+            "bhk": plot_input.target_bhk,
+            "bathrooms": plot_input.target_bathrooms,
+            "floors": plot_input.floors,
+            "budget_lakhs": plot_input.target_budget_lakhs,
+            "parking": plot_input.include_parking,
+            "swimming_pool": plot_input.include_swimming_pool,
+            "home_theater": plot_input.include_home_theater,
+            "pooja_room": plot_input.include_pooja_room,
+            "tier": plot_input.budget_tier,
+            "style": plot_input.interior_style,
+            "custom_requirements": plot_input.custom_requirements,
+        }
         with st.spinner("Designing your Vastu-compliant house and furnishing 3D rooms..."):
             st.session_state.floorplan = generate_vastu_layout(plot_input)
             st.session_state.last_opt_report = None
@@ -644,6 +690,28 @@ def main():
         else:
             front_sb = rear_sb = side_sb = None
 
+        if "side_custom_req" not in st.session_state:
+            st.session_state["side_custom_req"] = params.get("custom_requirements", "")
+        side_custom_req = st.text_area(
+            "What do you want in your house? (Optional Custom Requirements)",
+            placeholder="e.g. Pooja in NE, car porch, home theater, duplex lounge…",
+            height=68,
+            key="side_custom_req",
+        )
+        _sc1, _sc2 = st.columns(2)
+        with _sc1:
+            if st.button("+ Parking", key="side_chip_park", use_container_width=True):
+                _cur = st.session_state.get("side_custom_req", "").strip()
+                if "parking" not in _cur.lower():
+                    st.session_state["side_custom_req"] = f"{_cur}, car parking".strip(", ")
+                st.rerun()
+        with _sc2:
+            if st.button("+ Pooja", key="side_chip_puja", use_container_width=True):
+                _cur = st.session_state.get("side_custom_req", "").strip()
+                if "pooja" not in _cur.lower():
+                    st.session_state["side_custom_req"] = f"{_cur}, pooja room".strip(", ")
+                st.rerun()
+
         generate_btn = st.button("🚀 Generate My House", type="primary", use_container_width=True, key="side_gen_btn")
 
         # ── Upload Existing House Map ────────────────────────────────────
@@ -729,22 +797,6 @@ def main():
         _eff_s_park = bool(include_parking and _side_elig["parking"]["eligible"])
         _eff_s_pool = bool(include_pool_s and _side_elig["pool"]["eligible"])
         _eff_s_theater = bool(include_theater_s and _side_elig["theater"]["eligible"])
-        st.session_state.plot_params = {
-            "width": plot_w,
-            "length": plot_l,
-            "unit": s_unit_str,
-            "facing": facing.value,
-            "bhk": target_bhk,
-            "bathrooms": params.get("bathrooms", 3),
-            "floors": num_floors,
-            "budget_lakhs": params.get("budget_lakhs", 65.0),
-            "parking": _eff_s_park,
-            "swimming_pool": _eff_s_pool,
-            "home_theater": _eff_s_theater,
-            "pooja_room": params.get("pooja_room", True),
-            "tier": budget_tier,
-            "style": interior_style
-        }
         plot_input = PlotInput(
             plot_width=plot_w,
             plot_length=plot_l,
@@ -763,8 +815,37 @@ def main():
             setback_front=front_sb,
             setback_rear=rear_sb,
             setback_side_left=side_sb,
-            setback_side_right=side_sb
+            setback_side_right=side_sb,
+            custom_requirements=side_custom_req.strip(),
         )
+        if side_custom_req.strip():
+            _custom_res = parse_custom_requirements_with_eligibility(
+                side_custom_req.strip(),
+                plot_input,
+                map_report=st.session_state.get("map_report"),
+            )
+            plot_input = _custom_res["plot_input"]
+            st.session_state["custom_req_notice"] = _custom_res["summary"]
+        else:
+            st.session_state.pop("custom_req_notice", None)
+
+        st.session_state.plot_params = {
+            "width": plot_input.plot_width,
+            "length": plot_input.plot_length,
+            "unit": s_unit_str,
+            "facing": plot_input.facing.value,
+            "bhk": plot_input.target_bhk,
+            "bathrooms": plot_input.target_bathrooms,
+            "floors": plot_input.floors,
+            "budget_lakhs": plot_input.target_budget_lakhs,
+            "parking": plot_input.include_parking,
+            "swimming_pool": plot_input.include_swimming_pool,
+            "home_theater": plot_input.include_home_theater,
+            "pooja_room": plot_input.include_pooja_room,
+            "tier": plot_input.budget_tier,
+            "style": plot_input.interior_style,
+            "custom_requirements": plot_input.custom_requirements,
+        }
         with st.spinner("Synthesizing Vastu energy flow and optimizing NBC setbacks..."):
             st.session_state.floorplan = generate_vastu_layout(plot_input)
             st.session_state.last_opt_report = None

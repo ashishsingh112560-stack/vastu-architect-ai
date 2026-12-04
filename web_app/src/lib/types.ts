@@ -26,6 +26,7 @@ export interface PlotConfig {
   include_pooja_room: boolean;
   budget_tier: "Economy" | "Standard" | "Premium";
   interior_style: string;
+  custom_requirements?: string;
 }
 
 export interface AmenityEligibilityItem {
@@ -82,6 +83,16 @@ export interface FloorPlanData {
   num_floors: number;
   plot: PlotConfig & { width_m?: number; length_m?: number };
   rooms: RoomData[];
+  doors?: Array<{
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    swing_direction?: string;
+    connects?: string[];
+    floor?: number;
+  }>;
   total_builtup_area: number;
   total_carpet_area: number;
   vastu_compliance_score: number;

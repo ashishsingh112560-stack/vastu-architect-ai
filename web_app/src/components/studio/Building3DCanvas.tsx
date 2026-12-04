@@ -143,21 +143,58 @@ export default function Building3DCanvas({
           opacity: viewMode === "rendered" ? 0.92 : 1,
         });
 
-        // North & West/East walls (smart front-wall cutaway leaves South partially open)
-        const backWall = new THREE.Mesh(new THREE.BoxGeometry(r.width, wallH, wallT), wallMat);
-        backWall.position.set(cx, wallH / 2, r.y + wallT / 2);
-        backWall.castShadow = true;
-        fGroup.add(backWall);
+        // North & West/East walls (split at doorway/archway openings + smart front-wall cutaway)
+        const floorDoors = (floorplan.doors || []).filter((d) => (d.floor || 1) === (r.floor || 1));
+        const DOOR_OPEN_H = 2.1;
+        const addSplitWall = (horiz: boolean, axisWorld: number, fixedCoord: number, spanLen: number, centerOffset: number) => {
+          const openings: Array<[number, number]> = [];
+          for (const d of floorDoors) {
+            if (horiz) {
+              if (Math.abs(d.y - axisWorld) < 0.25 && d.x >= r.x - 0.15 && d.x <= r.x + r.width + 0.15) {
+                const lc = d.x - cx;
+                openings.push([lc - d.width / 2, lc + d.width / 2]);
+              }
+            } else {
+              if (Math.abs(d.x - axisWorld) < 0.25 && d.y >= r.y - 0.15 && d.y <= r.y + r.length + 0.15) {
+                const lc = d.y - cz;
+                openings.push([lc - d.width / 2, lc + d.width / 2]);
+              }
+            }
+          }
+          openings.sort((a, b) => a[0] - b[0]);
+          const pushSeg = (s0: number, s1: number, segH: number, baseY: number) => {
+            const len = s1 - s0;
+            if (len < 0.08) return;
+            const mid = (s0 + s1) / 2;
+            const geo = horiz
+              ? new THREE.BoxGeometry(len, segH, wallT)
+              : new THREE.BoxGeometry(wallT, segH, len);
+            const m = new THREE.Mesh(geo, wallMat);
+            m.position.set(
+              horiz ? cx + mid : fixedCoord,
+              baseY + segH / 2,
+              horiz ? fixedCoord : cz + mid
+            );
+            m.castShadow = true;
+            fGroup.add(m);
+          };
+          let cursor = -spanLen / 2;
+          const end = spanLen / 2;
+          for (const [o0, o1] of openings) {
+            const c0 = Math.max(-spanLen / 2, o0);
+            const c1 = Math.min(spanLen / 2, o1);
+            if (c1 <= c0) continue;
+            if (c0 > cursor + 0.05) pushSeg(cursor, c0, wallH, 0);
+            if (wallH > DOOR_OPEN_H + 0.05) pushSeg(c0, c1, wallH - DOOR_OPEN_H, DOOR_OPEN_H);
+            cursor = Math.max(cursor, c1);
+          }
+          if (end > cursor + 0.05) pushSeg(cursor, end, wallH, 0);
+          void centerOffset;
+        };
 
-        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, r.length), wallMat);
-        leftWall.position.set(r.x + wallT / 2, wallH / 2, cz);
-        leftWall.castShadow = true;
-        fGroup.add(leftWall);
-
-        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, r.length), wallMat);
-        rightWall.position.set(r.x + r.width - wallT / 2, wallH / 2, cz);
-        rightWall.castShadow = true;
-        fGroup.add(rightWall);
+        addSplitWall(true, r.y, r.y + wallT / 2, r.width, cx);
+        addSplitWall(false, r.x, r.x + wallT / 2, r.length, cz);
+        addSplitWall(false, r.x + r.width, r.x + r.width - wallT / 2, r.length, cz);
 
         // Chajja sunshade + window glaze on exterior rooms
         if (r.room_type !== "Swimming Pool" && r.room_type !== "Balcony" && !r.name.toLowerCase().includes("corridor")) {

@@ -63,6 +63,7 @@ class PlotInput(BaseModel):
     floors: int = Field(default=1, ge=1, le=4, description="Number of storeys")
     budget_tier: str = Field(default="Standard", description="Construction finish tier: Economy, Standard, Premium")
     interior_style: str = Field(default="Neo-Vedic Teak & Brass", description="Selected interior design theme")
+    custom_requirements: str = Field(default="", description="Optional natural-language custom house wishes")
     setback_front: Optional[float] = Field(default=None, description="Front setback override in meters")
     setback_rear: Optional[float] = Field(default=None, description="Rear setback override in meters")
     setback_side_left: Optional[float] = Field(default=None, description="Left setback override in meters")

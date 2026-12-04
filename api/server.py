@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from ai_assistant import (
     GEMINI_MODEL,
     explain_and_optimize_vastu,
+    parse_custom_requirements_with_eligibility,
     parse_natural_language_requirements,
 )
 from architectural_team import run_specialist_team_audit
@@ -82,6 +83,7 @@ class GenerateRequest(BaseModel):
     include_pooja_room: bool = True
     budget_tier: str = "Standard"
     interior_style: str = "Neo-Vedic Teak & Brass"
+    custom_requirements: str = ""
 
 
 class PromptRequest(BaseModel):
@@ -92,7 +94,7 @@ def _to_feet(val: float, unit: UnitType) -> float:
     return val * 3.28084 if unit == UnitType.METERS else val
 
 
-def _build_plot_input(req: GenerateRequest) -> tuple[PlotInput, Dict[str, Dict[str, Any]]]:
+def _build_plot_input(req: GenerateRequest) -> tuple[PlotInput, Dict[str, Dict[str, Any]], str]:
     pw_ft = _to_feet(req.plot_width, req.unit)
     pl_ft = _to_feet(req.plot_length, req.unit)
     elig = evaluate_amenity_eligibility(
@@ -116,8 +118,14 @@ def _build_plot_input(req: GenerateRequest) -> tuple[PlotInput, Dict[str, Dict[s
         include_pooja_room=req.include_pooja_room and elig["pooja"]["eligible"],
         budget_tier=req.budget_tier,
         interior_style=req.interior_style,
+        custom_requirements=req.custom_requirements.strip(),
     )
-    return plot_in, elig
+    custom_summary = ""
+    if req.custom_requirements.strip():
+        custom_res = parse_custom_requirements_with_eligibility(req.custom_requirements.strip(), plot_in)
+        plot_in = custom_res["plot_input"]
+        custom_summary = custom_res["summary"]
+    return plot_in, elig, custom_summary
 
 
 def _serialize_audit(audit: Any) -> Dict[str, Any]:
@@ -163,7 +171,7 @@ def check_eligibility(req: EligibilityRequest) -> Dict[str, Any]:
 
 @app.post("/api/generate")
 def generate_design(req: GenerateRequest) -> Dict[str, Any]:
-    plot_in, elig = _build_plot_input(req)
+    plot_in, elig, custom_summary = _build_plot_input(req)
     plan: FloorPlan = generate_vastu_layout(plot_in)
     interior = generate_interior_plan(plan, req.interior_style)
     audit = run_specialist_team_audit(plan, budget_lakhs=req.target_budget_lakhs)
@@ -181,12 +189,13 @@ def generate_design(req: GenerateRequest) -> Dict[str, Any]:
         "interior_plan": interior_data,
         "specialist_audit": _serialize_audit(audit),
         "eligibility": elig,
+        "custom_req_notice": custom_summary,
     }
 
 
 @app.post("/api/optimize-vastu")
 def optimize_vastu(req: GenerateRequest) -> Dict[str, Any]:
-    plot_in, elig = _build_plot_input(req)
+    plot_in, elig, custom_summary = _build_plot_input(req)
     base_plan = generate_vastu_layout(plot_in)
     explanation, opt_plan, report = explain_and_optimize_vastu(base_plan)
     audit = run_specialist_team_audit(opt_plan, budget_lakhs=req.target_budget_lakhs)
@@ -198,6 +207,7 @@ def optimize_vastu(req: GenerateRequest) -> Dict[str, Any]:
         "floorplan": opt_plan.model_dump(mode="json"),
         "specialist_audit": _serialize_audit(audit),
         "eligibility": elig,
+        "custom_req_notice": custom_summary,
     }
 
 
@@ -232,7 +242,7 @@ def export_artifact(fmt: str, req: GenerateRequest):
     if fmt_low not in ("png", "dxf", "pdf", "glb"):
         raise HTTPException(status_code=400, detail=f"Unsupported export format: {fmt}")
 
-    plot_in, _ = _build_plot_input(req)
+    plot_in, _, _ = _build_plot_input(req)
     plan = generate_vastu_layout(plot_in)
     tmp_dir = tempfile.mkdtemp(prefix="vastu_export_")
 

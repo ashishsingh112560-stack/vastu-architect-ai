@@ -535,3 +535,125 @@ def explain_and_optimize_vastu(
         )
 
     return (llm_explanation, opt_plan, report)
+
+
+def parse_custom_requirements_with_eligibility(
+    custom_text: str,
+    base_plot: PlotInput,
+    map_report: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """
+    Parse optional free-text user wishes directly above 'Generate My House',
+    merge explicit requests with base_plot, and enforce evaluate_amenity_eligibility().
+    Returns: {"plot_input": PlotInput, "applied": List[str], "blocked": List[str], "summary": str}
+    """
+    from building_rules import evaluate_amenity_eligibility
+
+    text = (custom_text or "").strip()
+    if not text:
+        return {"plot_input": base_plot, "applied": [], "blocked": [], "summary": ""}
+
+    low = text.lower()
+    updates: Dict[str, Any] = {"custom_requirements": text}
+    applied: List[str] = []
+    blocked: List[str] = []
+
+    dim_m = re.search(r"(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)", low)
+    if dim_m:
+        updates["plot_width"] = float(dim_m.group(1))
+        updates["plot_length"] = float(dim_m.group(2))
+        updates["unit"] = UnitType.FEET
+        applied.append(f"Plot {dim_m.group(1)}×{dim_m.group(2)} ft")
+
+    bhk_m = re.search(r"(\d+)\s*bhk", low)
+    if bhk_m:
+        updates["target_bhk"] = min(6, max(1, int(bhk_m.group(1))))
+        applied.append(f"{updates['target_bhk']} BHK")
+
+    fl_m = re.search(r"(\d+)\s*(?:floor|storey|storeys)", low)
+    if fl_m:
+        updates["floors"] = min(3, max(1, int(fl_m.group(1))))
+        applied.append(f"{updates['floors']} Storey")
+    elif "duplex" in low:
+        updates["floors"] = max(2, base_plot.floors)
+        applied.append("Duplex (2 Storeys)")
+
+    for style_name in ("Warm Japandi", "Contemporary Indian", "Modern Minimalist", "Neo-Vedic Teak & Brass"):
+        if style_name.lower() in low or (style_name == "Warm Japandi" and "japandi" in low):
+            updates["interior_style"] = style_name
+            applied.append(f"{style_name} interiors")
+            break
+
+    eff_w_ft = float(updates.get("plot_width", base_plot.plot_width))
+    eff_l_ft = float(updates.get("plot_length", base_plot.plot_length))
+    if base_plot.unit == UnitType.METERS and "unit" not in updates:
+        eff_w_ft *= 3.28084
+        eff_l_ft *= 3.28084
+    eff_floors = int(updates.get("floors", base_plot.floors))
+    elig = evaluate_amenity_eligibility(
+        plot_width_ft=eff_w_ft,
+        plot_length_ft=eff_l_ft,
+        floors=eff_floors,
+        target_budget_lakhs=float(base_plot.target_budget_lakhs),
+        map_report=map_report,
+    )
+
+    if any(k in low for k in ("pooja", "puja", "prayer", "mandir")):
+        if elig["pooja"]["eligible"]:
+            updates["include_pooja_room"] = True
+            applied.append("Dedicated Pooja Room")
+        else:
+            updates["include_pooja_room"] = False
+            blocked.append(f"Pooja Room ({elig['pooja']['reason']})")
+
+    if any(k in low for k in ("parking", "garage", "car porch")):
+        if elig["parking"]["eligible"]:
+            updates["include_parking"] = True
+            applied.append("Car Parking")
+        else:
+            updates["include_parking"] = False
+            blocked.append(f"Car Parking ({elig['parking']['reason']})")
+
+    if any(k in low for k in ("pool", "swimming")):
+        if elig["pool"]["eligible"]:
+            updates["include_swimming_pool"] = True
+            applied.append("Swimming Pool")
+        else:
+            updates["include_swimming_pool"] = False
+            blocked.append(f"Swimming Pool ({elig['pool']['reason']})")
+
+    if any(k in low for k in ("theater", "theatre", "cinema", "movie")):
+        if elig["theater"]["eligible"]:
+            updates["include_home_theater"] = True
+            applied.append("Home Movie Theater")
+        else:
+            updates["include_home_theater"] = False
+            blocked.append(f"Home Theater / Cinema ({elig['theater']['reason']})")
+
+    for kw, label in [
+        ("study", "Study / WFH Nook"),
+        ("wfh", "Study / WFH Nook"),
+        ("work-from-home", "Study / WFH Nook"),
+        ("open living", "Open Living & Dining Archway"),
+        ("spacious living", "Spacious Open Living Room"),
+        ("modular kitchen", "Modular Kitchen near Dining"),
+        ("balcony", "First-Floor Balcony"),
+    ]:
+        if kw in low and label not in applied:
+            applied.append(label)
+
+    if updates.get("include_parking", base_plot.include_parking) and not elig["parking"]["eligible"]:
+        updates["include_parking"] = False
+    if updates.get("include_swimming_pool", base_plot.include_swimming_pool) and not elig["pool"]["eligible"]:
+        updates["include_swimming_pool"] = False
+    if updates.get("include_home_theater", base_plot.include_home_theater) and not elig["theater"]["eligible"]:
+        updates["include_home_theater"] = False
+
+    merged = base_plot.model_copy(update=updates)
+    parts = []
+    if applied:
+        parts.append("Applied from your request: " + ", ".join(applied))
+    if blocked:
+        parts.append("Blocked by Land/Budget Gate: " + "; ".join(blocked))
+    summary = " | ".join(parts)
+    return {"plot_input": merged, "applied": applied, "blocked": blocked, "summary": summary}

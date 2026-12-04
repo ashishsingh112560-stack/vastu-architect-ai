@@ -316,7 +316,13 @@ def render_interactive_3d_viewer(
             position: absolute;
             left: 12px;
             bottom: 12px;
-            width: 295px;
+            width: 280px;
+            max-width: 280px;
+            max-height: 240px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            word-break: break-word;
+            box-sizing: border-box;
             background: var(--bg);
             border: 1px solid var(--hairline);
             border-left: 3px solid var(--primary);
@@ -354,7 +360,7 @@ def render_interactive_3d_viewer(
 
         .insp-grid {{
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 6px;
             border-top: 1px solid var(--hairline);
             padding-top: 6px;
@@ -1018,23 +1024,64 @@ def render_interactive_3d_viewer(
             const t = rn_low.includes('corridor') || rn_low.includes('passage') ? INNER_WALL_T : OUTER_WALL_T;
             const wMat = new THREE.MeshStandardMaterial({{ color: wallColor, roughness: 0.80 }});
             const wDefs = [
-                {{ w: rw, d: t, x: 0, z: -rl / 2 + t / 2, nx: 0, nz: -1 }},
-                {{ w: rw, d: t, x: 0, z: rl / 2 - t / 2, nx: 0, nz: 1 }},
-                {{ w: t, d: rl - t * 2, x: -rw / 2 + t / 2, z: 0, nx: -1, nz: 0 }},
-                {{ w: t, d: rl - t * 2, x: rw / 2 - t / 2, z: 0, nx: 1, nz: 0 }},
+                {{ w: rw, d: t, x: 0, z: -rl / 2 + t / 2, nx: 0, nz: -1, horiz: true, worldAxis: r.y }},
+                {{ w: rw, d: t, x: 0, z: rl / 2 - t / 2, nx: 0, nz: 1, horiz: true, worldAxis: r.y + rl }},
+                {{ w: t, d: rl - t * 2, x: -rw / 2 + t / 2, z: 0, nx: -1, nz: 0, horiz: false, worldAxis: r.x }},
+                {{ w: t, d: rl - t * 2, x: rw / 2 - t / 2, z: 0, nx: 1, nz: 0, horiz: false, worldAxis: r.x + rw }},
             ];
+            const floorDoors = (floorplan.doors || []).filter(d => (d.floor || 1) === (r.floor || 1));
+            const DOOR_OPEN_H = 2.15;
             const solidMeshes = [slab];
             wDefs.forEach((wd, wi) => {{
-                const geo = new THREE.BoxGeometry(wd.w, WALL_FULL_H, wd.d);
-                geo.translate(0, WALL_FULL_H / 2, 0);
-                const mesh = new THREE.Mesh(geo, wMat.clone());
-                mesh.position.set(wd.x, 0, wd.z);
-                mesh.castShadow = true; mesh.receiveShadow = true;
-                mesh.userData = {{ roomId: r.id }};
-                rg.add(mesh);
-                solidMeshes.push(mesh);
-                clickTargets.push(mesh);
-                smartWalls.push({{ mesh, nx: wd.nx, nz: wd.nz, worldX: cx + wd.x, worldZ: cz + wd.z, targetScaleY: 1.0 }});
+                const spanLen = wd.horiz ? wd.w : wd.d;
+                const openings = [];
+                floorDoors.forEach(d => {{
+                    if (wd.horiz) {{
+                        if (Math.abs(d.y - wd.worldAxis) < 0.25 && d.x >= r.x - 0.15 && d.x <= r.x + rw + 0.15) {{
+                            const lc = d.x - cx;
+                            openings.push([lc - d.width / 2, lc + d.width / 2]);
+                        }}
+                    }} else {{
+                        if (Math.abs(d.x - wd.worldAxis) < 0.25 && d.y >= r.y - 0.15 && d.y <= r.y + rl + 0.15) {{
+                            const lc = d.y - cz;
+                            openings.push([lc - d.width / 2, lc + d.width / 2]);
+                        }}
+                    }}
+                }});
+                openings.sort((a, b) => a[0] - b[0]);
+
+                const addWallSeg = (segStart, segEnd, segH, baseY) => {{
+                    const len = segEnd - segStart;
+                    if (len < 0.08) return;
+                    const mid = (segStart + segEnd) / 2;
+                    const sw = wd.horiz ? len : wd.w;
+                    const sd = wd.horiz ? wd.d : len;
+                    const sx = wd.horiz ? mid : wd.x;
+                    const sz = wd.horiz ? wd.z : mid;
+                    const geo = new THREE.BoxGeometry(sw, segH, sd);
+                    geo.translate(0, segH / 2, 0);
+                    const mesh = new THREE.Mesh(geo, wMat.clone());
+                    mesh.position.set(sx, baseY, sz);
+                    mesh.castShadow = true; mesh.receiveShadow = true;
+                    mesh.userData = {{ roomId: r.id }};
+                    rg.add(mesh);
+                    solidMeshes.push(mesh);
+                    clickTargets.push(mesh);
+                    smartWalls.push({{ mesh, nx: wd.nx, nz: wd.nz, worldX: cx + sx, worldZ: cz + sz, targetScaleY: 1.0 }});
+                }};
+
+                let cursor = -spanLen / 2;
+                const spanEnd = spanLen / 2;
+                openings.forEach(([o0, o1]) => {{
+                    const c0 = Math.max(-spanLen / 2, o0);
+                    const c1 = Math.min(spanLen / 2, o1);
+                    if (c1 <= c0) return;
+                    if (c0 > cursor + 0.05) addWallSeg(cursor, c0, WALL_FULL_H, 0);
+                    // Lintel above doorway/archway
+                    addWallSeg(c0, c1, WALL_FULL_H - DOOR_OPEN_H, DOOR_OPEN_H);
+                    cursor = Math.max(cursor, c1);
+                }});
+                if (spanEnd > cursor + 0.05) addWallSeg(cursor, spanEnd, WALL_FULL_H, 0);
 
                 // Add glazed windows on exterior-facing walls (front & back)
                 if (!rn_low.includes('bath') && !rn_low.includes('stair') && !rn_low.includes('corridor')) {{

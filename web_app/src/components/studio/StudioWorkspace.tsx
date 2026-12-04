@@ -444,6 +444,61 @@ export default function StudioWorkspace() {
               </select>
             </label>
 
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+              <span style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                What do you want in your house? (Optional Custom Requirements)
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                {[
+                  ["+ Parking", "car parking"],
+                  ["+ Pooja", "pooja room in North-East"],
+                  ["+ Theater", "acoustic home theater"],
+                  ["+ Pool", "swimming pool"],
+                ].map(([lbl, phrase]) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => {
+                      const cur = (config.custom_requirements || "").trim();
+                      if (!cur.toLowerCase().includes(phrase.toLowerCase())) {
+                        setConfig({
+                          ...config,
+                          custom_requirements: cur ? `${cur}, ${phrase}` : phrase,
+                        });
+                      }
+                    }}
+                    style={{
+                      fontSize: "0.68rem",
+                      padding: "3px 7px",
+                      borderRadius: 999,
+                      border: "1px solid var(--hairline)",
+                      background: "transparent",
+                      color: "var(--ink)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={config.custom_requirements || ""}
+                onChange={(e) => setConfig({ ...config, custom_requirements: e.target.value })}
+                placeholder="e.g. Spacious Master Suite, Pooja room in NE, 2-car porch, duplex lounge…"
+                style={{
+                  width: "100%",
+                  padding: "6px 8px",
+                  borderRadius: 6,
+                  border: "1px solid var(--hairline)",
+                  background: "var(--bg)",
+                  color: "var(--ink)",
+                  fontSize: "0.78rem",
+                  resize: "vertical",
+                }}
+              />
+            </div>
+
             <button
               type="button"
               disabled={busy}
