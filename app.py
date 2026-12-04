@@ -17,6 +17,10 @@ import streamlit as st
 from models.house_schema import PlotInput, CompassDirection, UnitType, FloorPlan
 from floorplan_engine import generate_vastu_layout
 from drawing_exporter import render_floorplan_2d, export_floorplan_dxf, export_architectural_pdf
+import importlib
+import ai_assistant as _ai_assistant_mod
+if not hasattr(_ai_assistant_mod, "parse_custom_requirements_with_eligibility"):
+    _ai_assistant_mod = importlib.reload(_ai_assistant_mod)
 from ai_assistant import (
     parse_natural_language_requirements,
     parse_custom_requirements_with_eligibility,
